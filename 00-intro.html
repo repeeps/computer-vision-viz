@@ -42,9 +42,9 @@
   <section class="panel show" data-panel="0">
     <span class="kicker" style="color:var(--hot)">Step 00 — Depth Is Lost</span>
     <h2>한 장의 사진은 "거리"를 버린다</h2>
-    <p class="lead">옆에서 본 그림이에요. <span style="color:var(--good)">카메라</span>가 점 하나를 보면, 그 점은 <b>하나의 광선</b> 위 어디에 있어도 <b>똑같은 픽셀</b>에 찍혀요. <b>점을 광선을 따라 끌어</b>(앞뒤로) 보세요 — 3D에서는 멀어졌다 가까워졌다 하는데, 오른쪽 <b>사진 속 위치는 꼼짝 안 해요</b>. 깊이가 사라진 거예요.</p>
+    <p class="lead">위에서 내려다본 그림이에요. 아래쪽 <span style="color:var(--good)">카메라</span>가 앞(위쪽)을 봐요. 카메라가 점 하나를 보면, 그 점은 <b>하나의 광선</b> 위 어디에 있어도 <b>똑같은 픽셀</b>에 찍혀요. <b>점을 광선을 따라 끌어</b>(멀리·가까이) 보세요 — 3D에서는 거리가 변하는데, 오른쪽 <b>사진 속 위치는 꼼짝 안 해요</b>. 깊이가 사라진 거예요.</p>
     <div class="two">
-      <div><p class="cap">옆에서 본 3D (점을 끄세요)</p><div class="scene" id="s0a"></div></div>
+      <div><p class="cap">위에서 본 장면 (점을 끄세요)</p><div class="scene" id="s0a"></div></div>
       <div><p class="cap">카메라가 찍은 사진(1D)</p><div class="scene" id="s0b"></div></div>
     </div>
     <p class="big" id="lab0"></p>
@@ -89,40 +89,32 @@
 VZ.mountTopnav('#topnav', '0번 · 입문');
 VZ.setupStepper();
 const clamp=VZ.clamp, fmt=VZ.fmt;
-// 옆에서 본 좌표: 화면 px. 카메라 핀홀 at (CAM), 이미지 평면 x = IMGX(세로선). 점 P=(px,py).
-const W0=300,H0=240, CAMX=40, CAMY=120, IMGX=95; // 카메라 오른쪽으로 봄(+x)
 function svgWrap(w,h,inner,label){ return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="background:var(--panel-2);border:1px solid var(--line);border-radius:12px;display:block">${inner}${label?`<text x="8" y="16" fill="var(--faint)" font-size="11" font-family="monospace">${label}</text>`:''}</svg>`; }
 
-// ===== STEP 0: depth lost (side view + 1D image) =====
-(function(){ // 고정 광선: 카메라에서 이미지면의 고정 픽셀 v0를 지난다. 점은 이 광선 위에서 '깊이'만 움직임.
-  const v0=78; const dir=[(IMGX-CAMX), (v0-CAMY)]; const dlen=Math.hypot(dir[0],dir[1]); const u=[dir[0]/dlen,dir[1]/dlen];
-  let depthT=170; // 카메라로부터 광선 거리(px)
-  function ptAt(t){ return [CAMX+u[0]*t, CAMY+u[1]*t]; }
-  let P=ptAt(depthT);
-  // 광선 위 점은 항상 같은 이미지 픽셀 v0에 찍힘
-  function proj(p){ const t=(IMGX-CAMX)/(p[0]-CAMX); return CAMY + t*(p[1]-CAMY); }
-  function render(){ const v=proj(P);
-    // 옆에서 본 그림
-    let a=`<line x1="${IMGX}" y1="20" x2="${IMGX}" y2="${H0-20}" stroke="var(--q)" stroke-width="2"/>`;
-    a+=`<text x="${IMGX+4}" y="32" fill="var(--q)" font-size="10" font-family="monospace">이미지면</text>`;
-    a+=`<line x1="${CAMX}" y1="${CAMY}" x2="${P[0]}" y2="${P[1]}" stroke="var(--hot)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
-    // 광선 연장(점 너머도 같은 광선)
-    a+=`<line x1="${P[0]}" y1="${P[1]}" x2="${CAMX+(P[0]-CAMX)*2.2}" y2="${CAMY+(P[1]-CAMY)*2.2}" stroke="var(--hot)" stroke-width="1" stroke-dasharray="2 4" opacity=".4"/>`;
-    a+=`<circle cx="${CAMX}" cy="${CAMY}" r="7" fill="var(--good)"/><text x="${CAMX-6}" y="${CAMY+22}" fill="var(--good)" font-size="10" font-family="monospace">카메라</text>`;
-    a+=`<circle cx="${IMGX}" cy="${v}" r="4" fill="var(--v)"/>`; // 이미지면 교점
+// ===== STEP 0: depth lost (top-down: camera at bottom looking up) =====
+(function(){ const W=280,H=220, Cx=140,Cy=195, IMGY=140, imgX0=165; // 카메라 바닥, 위를 봄. 이미지선 y=IMGY. 고정 광선이 (imgX0,IMGY) 통과
+  const dir=[imgX0-Cx, IMGY-Cy]; const dl=Math.hypot(dir[0],dir[1]); const u=[dir[0]/dl,dir[1]/dl];
+  function ptAt(t){ return [Cx+u[0]*t, Cy+u[1]*t]; }
+  let P=ptAt(120);
+  function projX(p){ const s=(IMGY-Cy)/(p[1]-Cy); return Cx+s*(p[0]-Cx); } // 이미지선과 교점 x (광선 위 점은 항상 imgX0)
+  function render(){ const ix=projX(P);
+    let a=`<line x1="20" y1="${IMGY}" x2="${W-20}" y2="${IMGY}" stroke="var(--q)" stroke-width="2"/>`;
+    a+=`<text x="${W-20}" y="${IMGY-6}" fill="var(--q)" font-size="10" font-family="monospace" text-anchor="end">이미지면</text>`;
+    a+=`<line x1="${Cx}" y1="${Cy}" x2="${P[0]}" y2="${P[1]}" stroke="var(--hot)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    a+=`<line x1="${P[0]}" y1="${P[1]}" x2="${Cx+u[0]*210}" y2="${Cy+u[1]*210}" stroke="var(--hot)" stroke-width="1" stroke-dasharray="2 4" opacity=".4"/>`;
+    a+=`<circle cx="${Cx}" cy="${Cy}" r="7" fill="var(--good)"/><text x="${Cx+10}" y="${Cy+4}" fill="var(--good)" font-size="10" font-family="monospace">카메라</text>`;
+    a+=`<circle cx="${ix}" cy="${IMGY}" r="4" fill="var(--v)"/>`;
     a+=`<circle cx="${P[0]}" cy="${P[1]}" r="8" fill="var(--hot)" stroke="#fff" stroke-width="1.5"/>`;
-    document.getElementById('s0a').innerHTML=svgWrap(W0,H0,a,'3D (옆모습)');
-    // 사진(1D 세로 띠): 교점 v 만 표시
-    let b=`<rect x="40" y="20" width="30" height="${H0-40}" fill="var(--bg)" stroke="var(--q)" stroke-width="1.5" rx="3"/>`;
-    b+=`<circle cx="55" cy="${v}" r="6" fill="var(--v)"/>`;
-    b+=`<text x="78" y="${H0/2}" fill="var(--muted)" font-size="11" font-family="monospace">점은 여기</text>`;
-    b+=`<text x="78" y="${H0/2+16}" fill="var(--faint)" font-size="11" font-family="monospace">하나뿐</text>`;
-    document.getElementById('s0b').innerHTML=svgWrap(150,H0,b,'사진');
-    document.getElementById('lab0').innerHTML=`점의 깊이(카메라로부터 거리) ≈ <b>${fmt((P[0]-CAMX)/10,1)}</b> — 끌어서 바꿔도 <b style="color:var(--v)">사진 속 점은 제자리</b>. 거리를 알 수 없어요.`; }
+    document.getElementById('s0a').innerHTML=svgWrap(W,H,a,'위에서 본 장면');
+    // 1D 사진(가로 띠): 교점 ix만
+    const PW=200,PH=70; let b=`<rect x="10" y="22" width="${PW-20}" height="26" fill="var(--bg)" stroke="var(--q)" stroke-width="1.5" rx="3"/>`;
+    const bx=10+(PW-20)*((ix-20)/(W-40)); b+=`<circle cx="${clamp(bx,16,PW-16)}" cy="35" r="6" fill="var(--v)"/>`;
+    b+=`<text x="${PW/2}" y="62" fill="var(--muted)" font-size="11" font-family="monospace" text-anchor="middle">점은 늘 같은 자리</text>`;
+    document.getElementById('s0b').innerHTML=svgWrap(PW,PH,b,'사진(1D)');
+    const depth=(Cy-P[1]); document.getElementById('lab0').innerHTML=`점의 깊이(앞으로 거리) ≈ <b>${fmt(depth/10,1)}</b> — 끌어서 멀리·가까이 바꿔도 <b style="color:var(--v)">사진 속 점은 제자리</b>. 한 장으론 거리를 알 수 없어요.`; }
   const el=document.getElementById('s0a'); let drag=false;
-  function px(e){ const sv=el.querySelector('svg'); if(!sv)return null; const r=sv.getBoundingClientRect(); return [(e.clientX-r.left)/r.width*W0, (e.clientY-r.top)/r.height*H0]; }
-  function set(e){ const p=px(e); if(p){ // 커서를 광선 위로 투영 → 깊이(t)만 변함
-    const t=clamp((p[0]-CAMX)*u[0]+(p[1]-CAMY)*u[1], (IMGX-CAMX)/u[0]+20, 270); P=ptAt(t); render(); } }
+  function px(e){ const sv=el.querySelector('svg'); if(!sv)return null; const r=sv.getBoundingClientRect(); return [(e.clientX-r.left)/r.width*W, (e.clientY-r.top)/r.height*H]; }
+  function set(e){ const p=px(e); if(p){ const t=clamp((p[0]-Cx)*u[0]+(p[1]-Cy)*u[1], 60, 175); P=ptAt(t); render(); } }
   el.addEventListener('pointerdown',e=>{drag=true;set(e);}); el.addEventListener('pointermove',e=>{if(drag)set(e);});
   const up=()=>drag=false; el.addEventListener('pointerup',up); el.addEventListener('pointerleave',up); render();
 })();
@@ -160,24 +152,27 @@ function svgWrap(w,h,inner,label){ return `<svg viewBox="0 0 ${w} ${h}" width="1
   document.getElementById('rst1').onclick=()=>{ s=0; render(); }; render();
 })();
 
-// ===== STEP 2: two views recover depth =====
-(function(){ let P=[200,90]; const W=320,H=240; const C1=[40,180], C2=[40,60], IMG=95;
-  function proj(cam,p){ const t=(IMG-cam[0])/(p[0]-cam[0]); return cam[1]+t*(p[1]-cam[1]); }
-  function render(){ const v1=proj(C1,P), v2=proj(C2,P);
-    let a=`<line x1="${IMG}" y1="20" x2="${IMG}" y2="${H-20}" stroke="var(--q)" stroke-width="2"/>`;
+// ===== STEP 2: two views recover depth (top-down stereo) =====
+(function(){ const W=320,H=240, YB=210, F=70, C1=[120,YB], C2=[200,YB], B=C2[0]-C1[0], IMGY=YB-F;
+  let P=[160,110]; // 위쪽이 멀리. PY < IMGY 여야 앞에 있음
+  function uimg(cx,p){ return F*(p[0]-cx)/(YB-p[1]); } // 카메라 자기 광축 기준 이미지 좌표
+  function imgCross(cx,p){ const s=(IMGY-YB)/(p[1]-YB); return cx+s*(p[0]-cx); } // 이미지선 교차 x
+  function render(){
+    let a=`<line x1="20" y1="${IMGY}" x2="${W-20}" y2="${IMGY}" stroke="var(--q)" stroke-width="2"/>`;
+    a+=`<text x="${W-20}" y="${IMGY-6}" fill="var(--q)" font-size="10" font-family="monospace" text-anchor="end">이미지면</text>`;
     a+=`<line x1="${C1[0]}" y1="${C1[1]}" x2="${P[0]}" y2="${P[1]}" stroke="var(--good)" stroke-width="1.4" stroke-dasharray="4 3"/>`;
     a+=`<line x1="${C2[0]}" y1="${C2[1]}" x2="${P[0]}" y2="${P[1]}" stroke="var(--hot)" stroke-width="1.4" stroke-dasharray="4 3"/>`;
     a+=`<circle cx="${C1[0]}" cy="${C1[1]}" r="6" fill="var(--good)"/><circle cx="${C2[0]}" cy="${C2[1]}" r="6" fill="var(--hot)"/>`;
-    a+=`<text x="${C1[0]+10}" y="${C1[1]+4}" fill="var(--good)" font-size="10" font-family="monospace">눈1</text>`;
-    a+=`<text x="${C2[0]+10}" y="${C2[1]+4}" fill="var(--hot)" font-size="10" font-family="monospace">눈2</text>`;
-    a+=`<circle cx="${IMG}" cy="${v1}" r="3.5" fill="var(--good)"/><circle cx="${IMG}" cy="${v2}" r="3.5" fill="var(--hot)"/>`;
+    a+=`<text x="${C1[0]-2}" y="${C1[1]+20}" fill="var(--good)" font-size="10" font-family="monospace" text-anchor="middle">눈1</text>`;
+    a+=`<text x="${C2[0]+2}" y="${C2[1]+20}" fill="var(--hot)" font-size="10" font-family="monospace" text-anchor="middle">눈2</text>`;
+    a+=`<circle cx="${imgCross(C1[0],P)}" cy="${IMGY}" r="3.5" fill="var(--good)"/><circle cx="${imgCross(C2[0],P)}" cy="${IMGY}" r="3.5" fill="var(--hot)"/>`;
     a+=`<circle cx="${P[0]}" cy="${P[1]}" r="8" fill="var(--v)" stroke="#fff" stroke-width="1.5"/>`;
     document.getElementById('s2').innerHTML=svgWrap(W,H,a,'두 눈 = 삼각측량');
-    const disp=Math.abs(v1-v2); const depth=(P[0]-IMG)/10;
-    document.getElementById('lab2').innerHTML=`두 사진 속 위치 차이(시차) <b style="color:var(--v)">${fmt(disp,0)}px</b> · 복원된 깊이 <b>${fmt(depth,1)}</b> — 점을 멀리 끌면 시차가 <b>줄고</b>, 가까이 끌면 <b>커져요</b>.`; }
+    const depth=YB-P[1]; const disp=uimg(C1[0],P)-uimg(C2[0],P);
+    document.getElementById('lab2').innerHTML=`두 사진 속 위치 차이(시차) <b style="color:var(--v)">${fmt(Math.abs(disp),0)}px</b> · 복원된 깊이 <b>${fmt(depth/10,1)}</b> — 점을 <b>멀리</b>(위로) 끌면 두 광선이 나란해져 시차가 <b>줄고</b>, <b>가까이</b>(아래로) 끌면 <b>커져요</b>.`; }
   const el=document.getElementById('s2'); let drag=false;
   function px(e){ const sv=el.querySelector('svg'); if(!sv)return null; const r=sv.getBoundingClientRect(); return [(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H]; }
-  function set(e){ const p=px(e); if(p){ P=[clamp(p[0],IMG+25,W-10),clamp(p[1],30,H-30)]; render(); } }
+  function set(e){ const p=px(e); if(p){ P=[clamp(p[0],30,W-30),clamp(p[1],28,IMGY-12)]; render(); } }
   el.addEventListener('pointerdown',e=>{drag=true;set(e);}); el.addEventListener('pointermove',e=>{if(drag)set(e);});
   const up=()=>drag=false; el.addEventListener('pointerup',up); el.addEventListener('pointerleave',up); render();
 })();
