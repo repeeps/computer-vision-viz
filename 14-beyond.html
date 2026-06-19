@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>14 · 너머에는 — 컴퓨터비전, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+  .uc{display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin:8px 0;}
+  .uc .u{background:var(--panel-2); border:1px solid var(--line); border-radius:13px; padding:14px;}
+  .uc .u .e{font-size:22px;} .uc .u h4{margin:6px 0 5px; font-size:14px; color:var(--ink);} .uc .u p{margin:0; font-size:12.5px; color:var(--muted); line-height:1.55;}
+  .cmap{display:flex; flex-direction:column; gap:7px; margin-top:6px;}
+  .cmap a{display:flex; gap:12px; align-items:center; text-decoration:none; background:var(--panel-2); border:1px solid var(--line); border-left:3px solid var(--q); border-radius:10px; padding:9px 13px; transition:.15s;}
+  .cmap a:hover{transform:translateX(3px); border-color:var(--q);}
+  .cmap .n{font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--q); font-weight:700; min-width:54px;}
+  .cmap .t{color:var(--ink); font-size:13.5px; font-weight:700;}
+  .track{display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:10px; margin:8px 0;}
+  .track .tk{text-align:center; background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:14px 6px;}
+  .track .tk .e{font-size:22px;} .track .tk h4{margin:6px 0 3px; font-size:12.5px;} .track .tk p{margin:0; font-size:11px; color:var(--muted);}
+  .track .tk.now{border-color:var(--q); box-shadow:0 0 0 1px var(--q) inset;}
+  @media(max-width:560px){.track{grid-template-columns:1fr 1fr;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 5 · 여정의 끝 · CH 14</div>
+    <h1>너머에는 — 인식과 그 다음</h1>
+    <p class="intro">우리는 픽셀에서 출발해 필터·특징·매칭·기하를 거쳐 <b>3D와 카메라 움직임</b>까지 되찾았어요. 그런데 "저게 <b>사람</b>인가 <b>차</b>인가"를 아는 <b>인식(검출·분할)</b>은 거의 안 다뤘죠 — 요즘은 그걸 <b>신경망</b>이 해요(딥러닝 트랙 소관). 이 트랙에선 그 결과(상자·마스크·라벨)를 <b>가져다 쓰는</b> 입장이에요. 마지막으로, 손으로 짠 특징에서 <b>학습된 특징</b>으로의 흐름과, 이 모든 게 <b>추정·계획·제어</b>로 어떻게 이어지는지 정리해요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 인식은 블랙박스</button>
+    <button data-s="1">01 · 손 특징 → 학습 특징</button>
+    <button data-s="2">02 · 더 넓은 세계</button>
+    <button data-s="3">03 · 스택과 회고</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — Recognition as a Black Box</span>
+    <h2>검출·분할 = 상자·마스크·라벨을 받아 쓴다</h2>
+    <p class="lead">"이미지에 무엇이 어디 있나"를 알려주는 <b>검출기</b>는 입력 사진을 받아 <b>물체마다 상자 + 이름표</b>를 내놓아요. <b>분할기</b>는 픽셀 단위 <b>마스크</b>를요. 그 <b>속(신경망)</b>은 딥러닝 트랙에서 배우고 — 여기선 그 <b>출력을 소비</b>해요. <b>검출 켜기</b>로 결과만 받아보세요.</p>
+    <div class="ctl"><button class="btn" id="det0">📦 검출 켜기/끄기</button></div>
+    <div class="scene" id="s0"></div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ 인식 트랙의 고유 가치는 그 <b>다음</b>: 2D 상자를 <b>3D 위치로</b>(캘리브·깊이), 여러 프레임에 걸쳐 <b>추적</b>, 지도에 <b>의미 얹기</b>.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Hand-crafted → Learned</span>
+    <h2>사람이 설계한 특징에서, 데이터가 배운 특징으로</h2>
+    <p class="lead">우리가 본 <b>Sobel·Harris·SIFT</b>는 사람이 <b>손으로 설계</b>한 특징이에요 — 잘 작동하고 해석도 쉽죠. 요즘은 <b>신경망</b>이 수많은 사진에서 <b>스스로 좋은 특징을 배워요</b>(학습된 특징). 더 강력하지만 "왜 그렇게 보는지" 설명은 어려워요. 둘은 대립이 아니라 <b>이어진 흐름</b> — 손 특징의 직관이 학습 특징을 이해하는 토대예요.</p>
+    <div class="scene" id="s1"></div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 신경망 특징의 <b>내부 원리</b>(합성곱·역전파)는 <b>딥러닝 트랙</b>에서. 우리가 배운 컨볼루션·엣지가 바로 그 첫 층의 직관이에요.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — A Wider World</span>
+    <h2>더 멀리 있는 갈래들</h2>
+    <p class="lead">이 코스는 <b>기하 비전의 입문</b>이에요. 그 너머엔 현대 비전의 풍성한 갈래들이 있어요 — 이름만 알아둬도 좋아요.</p>
+    <div class="uc">
+      <div class="u"><div class="e">📦</div><h4>객체 검출·분할</h4><p>YOLO·Mask R-CNN 등. "무엇이 어디"를 상자·마스크로(딥러닝).</p></div>
+      <div class="u"><div class="e">📏</div><h4>단안 깊이 추정</h4><p>한 장으로 깊이를 "짐작"하는 신경망 — 단서를 학습으로.</p></div>
+      <div class="u"><div class="e">✨</div><h4>NeRF·3D 복원</h4><p>여러 사진으로 장면을 통째로 3D로 — 새 시점도 합성.</p></div>
+      <div class="u"><div class="e">🎯</div><h4>다중 객체 추적</h4><p>검출을 프레임에 걸쳐 이어, 누가 어디로 가는지.</p></div>
+      <div class="u"><div class="e">🧩</div><h4>학습된 특징·매칭</h4><p>SuperPoint·LoFTR 등. SIFT의 후예, 더 강건한 매칭.</p></div>
+      <div class="u"><div class="e">🤖</div><h4>비전-언어 모델</h4><p>이미지를 "이해하고 설명"하는 큰 모델로.</p></div>
+    </div>
+    <p class="big" id="lab2">공통점은 하나 — 이 코스에서 본 <b>픽셀·특징·기하의 직관</b> 위에 서 있어요.</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — The Stack & a Recap</span>
+    <h2>보다 → 어디 있나 → 어디로 → 어떻게</h2>
+    <p class="lead">인식이 만든 <b>3D·랜드마크·라벨</b>은 <b>추정</b>(내가 어디 있나)으로, 다시 <b>계획</b>(어디로 갈까)과 <b>제어</b>(어떻게 움직일까)로 흘러가요. 로봇 자율주행의 <b>맨 앞단(눈)</b>이 바로 이 인식 트랙이었어요.</p>
+    <div class="track">
+      <div class="tk now"><div class="e">👁️</div><h4>인식 (이 코스)</h4><p>무엇·어디·3D</p></div>
+      <div class="tk"><div class="e">📍</div><h4>추정</h4><p>내가 어디</p></div>
+      <div class="tk"><div class="e">🧭</div><h4>계획</h4><p>어디로</p></div>
+      <div class="tk"><div class="e">🎚️</div><h4>제어</h4><p>어떻게</p></div>
+    </div>
+    <h3 style="margin:18px 0 6px; font-size:16px">코스 한눈에 — 우리가 되찾은 길</h3>
+    <div class="cmap" id="cmap"></div>
+    <p class="big" id="lab3" style="margin-top:12px">한 장이 버린 3D를, 픽셀에서부터 여기까지 되찾아 왔어요. 수식 없이도 충분히. 👏</p>
+    <p class="note" style="margin-top:14px">→ 처음으로 <a href="index.html" style="color:var(--q);font-weight:700">목차</a>에서 다시 둘러보거나, <b>추정·계획·제어</b> 트랙으로 옆 걸음을. 수고했어요!</p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 인식·기하 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '14 · 너머에는');
+VZ.setupStepper();
+const CV=VZ.CV, clamp=VZ.clamp;
+function wrap(W,H,inner){ return `<svg viewBox="0 0 ${W} ${H}" width="100%">${inner}</svg>`; }
+function gray(v){ const c=Math.round(clamp(v,0,1)*255); return `rgb(${c},${c},${c})`; }
+
+// ===== STEP 0: detector black box =====
+(function(){ let on=true; const W=340,H=200;
+  // 합성 장면: 도형 몇 개 = "물체"
+  const objs=[[60,120,'사람',38,'var(--good)'],[170,90,'차',60,'var(--hot)'],[270,140,'표지판',30,'var(--v)']];
+  function render(){ let s=`<rect x="0" y="0" width="${W}" height="${H}" fill="#0c1020"/>`;
+    // 배경 텍스처
+    let r=7; const rng=()=>{r=(r*1103515245+12345)&0x7fffffff;return r/0x7fffffff;}; for(let i=0;i<60;i++)s+=`<circle cx="${rng()*W}" cy="${rng()*H}" r="1" fill="#1c2540"/>`;
+    objs.forEach(([x,y,nm,sz,col])=>{ s+=`<rect x="${x}" y="${y}" width="${sz}" height="${sz*0.8}" rx="4" fill="${col}" opacity=".55"/>`; });
+    if(on){ objs.forEach(([x,y,nm,sz,col])=>{ s+=`<rect x="${x-3}" y="${y-3}" width="${sz+6}" height="${sz*0.8+6}" fill="none" stroke="${col}" stroke-width="2"/><rect x="${x-3}" y="${y-19}" width="${nm.length*13+10}" height="16" fill="${col}"/><text x="${x+2}" y="${y-7}" fill="#0b1020" font-size="11" font-family="monospace" font-weight="700">${nm}</text>`; }); }
+    document.getElementById('s0').innerHTML=wrap(W,H,s);
+    document.getElementById('lab0').innerHTML= on?`검출기 출력: <b style="color:var(--good)">상자 3개 + 라벨</b>(사람·차·표지판). 우리는 이 결과를 받아 다음 일에 써요.`:`검출 끄면 그냥 픽셀. 무엇이 어디인지는 신경망이 알려줘요(딥러닝 트랙).`; }
+  document.getElementById('det0').onclick=()=>{on=!on;render();}; render();
+})();
+
+// ===== STEP 1: hand-crafted vs learned features =====
+(function(){ const W=360,H=180;
+  // 왼: SIFT식 손 설계(방향 지문 그림), 오른: 학습 특징(추상 필터 그리드)
+  let s='';
+  s+=`<text x="90" y="22" fill="var(--q)" font-size="12" font-family="monospace" text-anchor="middle">손으로 설계 (Sobel·SIFT)</text>`;
+  // 방향 지문
+  for(let k=0;k<8;k++){ const a=k/8*2*Math.PI-Math.PI/2; const len=14+ (k%3)*10; s+=`<line x1="90" y1="95" x2="${(90+Math.cos(a)*len).toFixed(1)}" y2="${(95+Math.sin(a)*len).toFixed(1)}" stroke="var(--v)" stroke-width="4" stroke-linecap="round"/>`; }
+  s+=`<text x="90" y="160" fill="var(--muted)" font-size="10.5" font-family="monospace" text-anchor="middle">규칙이 명확·해석 쉬움</text>`;
+  s+=`<text x="${W/2}" y="95" fill="var(--q)" font-size="18" text-anchor="middle">→</text>`;
+  s+=`<text x="270" y="22" fill="var(--good)" font-size="12" font-family="monospace" text-anchor="middle">데이터가 학습 (신경망)</text>`;
+  // 학습 필터 그리드(랜덤 무늬)
+  let r=11; const rng=()=>{r=(r*1103515245+12345)&0x7fffffff;return r/0x7fffffff;};
+  for(let gy=0;gy<3;gy++)for(let gx=0;gx<3;gx++){ const ox=232+gx*26, oy=58+gy*26; for(let yy=0;yy<3;yy++)for(let xx=0;xx<3;xx++){ const v=rng(); s+=`<rect x="${ox+xx*7}" y="${oy+yy*7}" width="7" height="7" fill="${gray(v)}"/>`; } }
+  s+=`<text x="270" y="160" fill="var(--muted)" font-size="10.5" font-family="monospace" text-anchor="middle">더 강력·설명은 어려움</text>`;
+  document.getElementById('s1').innerHTML=wrap(W,H,s);
+  document.getElementById('lab1').innerHTML=`왼쪽(손 설계)의 직관 — "방향·엣지를 본다" — 이 오른쪽(학습된 필터)에도 그대로 들어 있어요. 첫 층은 거의 Sobel을 닮게 배워요.`;
+})();
+
+// ===== STEP 3: course recap =====
+(function(){ const chs=[['01','픽셀: 빛을 숫자로','pixels'],['02','컨볼루션','convolution'],['03','엣지와 그래디언트','edges'],['04','코너','corners'],['05','SIFT','sift'],['06','허프 변환','hough'],['07','매칭·호모그래피','homography'],['08','RANSAC','ransac'],['09','옵티컬플로우','optical-flow'],['10','핀홀 카메라','pinhole'],['11','스테레오·시차','stereo'],['12','에피폴라·삼각측량','epipolar'],['13','비주얼 오도메트리','vo']];
+  document.getElementById('cmap').innerHTML=chs.map(([n,t,f])=>`<a href="${n}-${f}.html"><span class="n">CH ${n}</span><span class="t">${t}</span></a>`).join('');
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13 · 비주얼 오도메트리 — 컴퓨터비전, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  .leg{display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin:6px 0;}
+  .leg i{display:inline-block; width:12px; height:12px; border-radius:50%; vertical-align:-1px; margin-right:5px;}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 5 · 여정의 끝 · CH 13</div>
+    <h1>비주얼 오도메트리 / SfM</h1>
+    <p class="intro">두 시점이면 깊이가 나온다는 걸 배웠죠. 그럼 카메라 <b>한 대를 들고 움직이며</b> 계속 찍으면? 프레임마다 <b>특징점들이 어떻게 흘렀는지</b>를 보고 — 카메라가 <b>그 사이 얼마나 움직였는지(회전·이동)</b>를 거꾸로 풀 수 있어요. 이걸 이어 붙이면 <b>카메라의 이동 경로</b>와 주변 <b>3D 점구름(지도)</b>이 동시에 솟아요. 이게 <b>비주얼 오도메트리(VO)·SfM</b> — 로봇이 카메라만으로 "내가 어디로 왔나"를 아는 법, <b>SLAM의 눈</b>이에요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 흐름으로 움직임 풀기</button>
+    <button data-s="1">01 · 경로를 이어 그린다</button>
+    <button data-s="2">02 · 경로 + 지도 동시에</button>
+    <button data-s="3">03 · 드리프트 → 추정에게</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — Motion from Flow</span>
+    <h2>특징이 흐른 모양 → 카메라 움직임</h2>
+    <p class="lead">9장에서 봤듯 흐름의 <b>모양</b>이 움직임을 알려줘요. 카메라가 든 장면에서 특징점들이 <b>한쪽으로 나란히</b> 흐르면 카메라가 <b>옆으로</b>, <b>퍼져나오면</b> <b>앞으로</b> 간 거예요. 거꾸로, 이 흐름과 두 시점 기하(에피폴라·삼각측량)를 풀면 <b>회전·이동량</b>이 나와요. <b>움직임</b>을 골라 흐름 패턴을 보세요.</p>
+    <div class="ctl"><button class="btn" id="m-fwd">전진</button> <button class="btn" id="m-side">옆 이동</button> <button class="btn" id="m-turn">회전</button></div>
+    <div class="scene" id="s0"></div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ 한 프레임 쌍 → 상대 움직임 한 조각. 이 조각들을 <b>계속 이어 붙이는</b> 게 다음.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Chain the Path</span>
+    <h2>프레임마다 한 걸음씩, 경로를 누적</h2>
+    <p class="lead">매 프레임의 상대 움직임을 <b>차곡차곡 이어</b> 카메라 경로를 그려요(위에서 본 지도). <b>출발</b>을 누르면 카메라가 랜드마크 사이를 지나며 <span style="color:var(--good)">추정 경로</span>를 그려가요. 짧게 보면 <span style="color:var(--q)">진짜 경로</span>와 거의 겹쳐요 — VO는 단기적으론 꽤 정확하죠.</p>
+    <div class="leg"><span><i style="background:var(--q)"></i>진짜 경로</span><span><i style="background:var(--good)"></i>추정 경로(VO)</span><span><i style="background:var(--muted)"></i>랜드마크</span></div>
+    <div class="row" style="margin:8px 0"><button class="btn play" id="go1">▶ 출발</button> <button class="btn" id="rst1">↺ 리셋</button></div>
+    <div class="scene" id="s1"></div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 각 걸음엔 작은 오차가 있어요. 짧으면 무시할 만하지만, 길어지면…?</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Path + Map Together</span>
+    <h2>경로와 3D 지도를 동시에 복원</h2>
+    <p class="lead">카메라는 움직이며 본 랜드마크들의 <b>3D 위치도 함께</b> 삼각측량해 찍어요 — 그래서 <b>경로</b>와 <b>점구름 지도</b>가 한꺼번에 만들어져요(이게 SfM). <b>출발</b>로 카메라가 한 바퀴 돌며 지도를 쌓는 걸 보세요. 점들이 모여 장면의 윤곽이 떠올라요.</p>
+    <div class="row" style="margin:8px 0"><button class="btn play" id="go2">▶ 한 바퀴</button> <button class="btn" id="rst2">↺ 리셋</button></div>
+    <div class="scene" id="s2"></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ 카메라만으로 "어디 있나(경로) + 주변이 어떻게 생겼나(지도)"를 동시에 — 로봇 자율주행의 핵심.</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — Drift → Hand to Estimation</span>
+    <h2>오차가 쌓인다(드리프트) — 그래서 보정이 필요</h2>
+    <p class="lead">VO의 약점 — 매 걸음의 작은 오차가 <b>계속 누적</b>돼, 오래 가면 추정 경로가 진짜에서 <b>점점 벗어나요</b>(드리프트). 그런데 카메라가 <b>예전에 왔던 곳으로 돌아오면</b>("어, 여기 와봤다!"=루프 클로저), 그 정보로 누적 오차를 <b>확 펴서</b> 바로잡을 수 있어요. 이 <b>보정·최적화는 추정(SLAM) 트랙</b>의 몫 — VO는 발자국을 읽고, 추정은 그걸 모아 일관된 지도로 꿰매요.</p>
+    <div class="ctl"><label>이동 거리(시간)</label><input type="range" id="dist3" min="10" max="100" value="40"><button class="btn" id="loop3">🔄 루프 클로저 보정</button></div>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ "보다(인식) → 어디 있나(추정) → 어디로(계획) → 어떻게(제어)". 인식 트랙은 여기까지! 마지막 → <a href="14-beyond.html" style="color:var(--q);font-weight:700">CH 14 · 너머에는</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · VO·SfM 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '13 · VO');
+VZ.setupStepper();
+const CV=VZ.CV, fmt=VZ.fmt, clamp=VZ.clamp;
+function wrap(W,H,inner,label){ return `<svg viewBox="0 0 ${W} ${H}" width="100%">${inner}${label?`<text x="8" y="14" fill="var(--faint)" font-size="11" font-family="monospace">${label}</text>`:''}</svg>`; }
+function mul(s){ return function(){ s=(s*1103515245+12345)&0x7fffffff; return s/0x7fffffff; }; }
+function arrow(x,y,u,v,col){ const x2=x+u,y2=y+v,a=Math.atan2(v,u),L=Math.hypot(u,v); if(L<1)return ''; return `<line x1="${x}" y1="${y}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="1.8"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)} L${(x2-Math.cos(a-0.4)*5).toFixed(1)} ${(y2-Math.sin(a-0.4)*5).toFixed(1)} M${x2.toFixed(1)} ${y2.toFixed(1)} L${(x2-Math.cos(a+0.4)*5).toFixed(1)} ${(y2-Math.sin(a+0.4)*5).toFixed(1)}" stroke="${col}" stroke-width="1.8" fill="none"/>`; }
+function camTri(x,y,ang,col){ const c=Math.cos(ang),s=Math.sin(ang); const p=[[10,0],[-7,6],[-7,-6]].map(([a,b])=>[x+a*c-b*s,y+a*s+b*c]); return `<polygon points="${p.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}" fill="${col}" stroke="#fff" stroke-width="1"/>`; }
+
+// ===== STEP 0: flow → motion type =====
+(function(){ let mode='fwd'; const W=300,H=200,Cx=W/2,Cy=H/2;
+  function render(){ let s=''; const pts=[]; for(let y=28;y<H;y+=34)for(let x=30;x<W;x+=42)pts.push([x,y]);
+    pts.forEach(([x,y])=>{ let u=0,v=0; const dx=x-Cx,dy=y-Cy;
+      if(mode==='fwd'){u=dx*0.16;v=dy*0.16;} else if(mode==='side'){u=-20;v=0;} else {u=-dy*0.13;v=dx*0.13;} s+=arrow(x,y,u,v,'var(--hot)'); });
+    if(mode==='fwd')s+=`<circle cx="${Cx}" cy="${Cy}" r="5" fill="var(--good)"/>`;
+    document.getElementById('s0').innerHTML=wrap(W,H,s,'특징 흐름');
+    const d={fwd:'특징이 <b>바깥으로 퍼져</b> → 카메라 <b>전진</b>(가운데가 진행 방향)',side:'특징이 <b>한쪽으로 나란히</b> → 카메라 <b>옆 이동</b>',turn:'특징이 <b>빙 돌아</b> → 카메라 <b>회전</b>'};
+    document.getElementById('lab0').innerHTML=d[mode]+'. 흐름 모양을 풀면 회전·이동량이 나와요.'; }
+  document.getElementById('m-fwd').onclick=()=>{mode='fwd';render();};
+  document.getElementById('m-side').onclick=()=>{mode='side';render();};
+  document.getElementById('m-turn').onclick=()=>{mode='turn';render();}; render();
+})();
+
+// 공용: 진짜 경로(곡선) + 랜드마크
+const VW=360,VH=240;
+function truePath(n){ const p=[]; for(let i=0;i<=n;i++){ const t=i/100; p.push([40+t*280, 180 - 90*Math.sin(t*Math.PI*1.1)]); } return p; }
+function landmarks(){ const r=mul(11); const L=[]; for(let i=0;i<30;i++)L.push([20+r()*320, 20+r()*200]); return L; }
+const LM=landmarks();
+
+// ===== STEP 1: chain path (VO with small drift) =====
+(function(){ let timer=null,step=0; const N=100; const tp=truePath(N);
+  // 추정 경로: 진짜 + 누적 작은 오차(짧으면 작음)
+  function estPath(n){ const r=mul(7); const e=[]; let ex=0,ey=0; for(let i=0;i<=n;i++){ ex+=(r()-0.5)*0.5; ey+=(r()-0.5)*0.5; e.push([tp[i][0]+ex, tp[i][1]+ey]); } return e; }
+  function render(){ let s=''; LM.forEach(p=>s+=`<circle cx="${p[0]}" cy="${p[1]}" r="2.5" fill="var(--muted)"/>`);
+    const tpath=tp.slice(0,step+1), epath=estPath(step);
+    let dt=''; tpath.forEach((p,i)=>dt+=(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)+' '); s+=`<path d="${dt}" fill="none" stroke="var(--q)" stroke-width="2" stroke-dasharray="5 4"/>`;
+    let de=''; epath.forEach((p,i)=>de+=(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)+' '); s+=`<path d="${de}" fill="none" stroke="var(--good)" stroke-width="2.5"/>`;
+    const cur=epath[epath.length-1]; const ang=step>0?Math.atan2(epath[step][1]-epath[step-1][1],epath[step][0]-epath[step-1][0]):0;
+    s+=camTri(cur[0],cur[1],ang,'var(--good)');
+    document.getElementById('s1').innerHTML=wrap(VW,VH,s,'위에서 본 경로');
+    const err=Math.hypot(cur[0]-tp[step][0],cur[1]-tp[step][1]);
+    document.getElementById('lab1').innerHTML= step===0?'"출발"로 카메라를 보내보세요.':`${step}프레임 · 추정-진짜 오차 <b>${fmt(err,1)}</b>px (아직 작음). 단기 VO는 정확해요.`; }
+  function play(){ if(timer)clearInterval(timer); step=0; timer=setInterval(()=>{ step=Math.min(step+2,40); render(); if(step>=40){clearInterval(timer);timer=null;} },60); }
+  document.getElementById('go1').onclick=play;
+  document.getElementById('rst1').onclick=()=>{ if(timer)clearInterval(timer); step=0; render(); }; render();
+})();
+
+// ===== STEP 2: path + map (point cloud) =====
+(function(){ let timer=null,step=0; const N=100; const tp=truePath(N);
+  function render(){ let s='';
+    // 관측된 랜드마크(카메라가 지나며 가까운 것 추가) + 약간의 추정 노이즈
+    const r=mul(21); LM.forEach((p,k)=>{ // 현재까지 카메라가 본 랜드마크만
+      let seen=false; for(let i=0;i<=step;i++){ if(Math.hypot(tp[i][0]-p[0],tp[i][1]-p[1])<70){seen=true;break;} }
+      if(seen){ const nx=p[0]+(r()-0.5)*4, ny=p[1]+(r()-0.5)*4; s+=`<circle cx="${nx.toFixed(1)}" cy="${ny.toFixed(1)}" r="3" fill="var(--v)"/>`; }
+      else s+=`<circle cx="${p[0]}" cy="${p[1]}" r="1.5" fill="#2a3550"/>`; });
+    let dt=''; tp.slice(0,step+1).forEach((p,i)=>dt+=(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)+' '); s+=`<path d="${dt}" fill="none" stroke="var(--good)" stroke-width="2.5"/>`;
+    const cur=tp[step]; const ang=step>0?Math.atan2(tp[step][1]-tp[step-1][1],tp[step][0]-tp[step-1][0]):0; s+=camTri(cur[0],cur[1],ang,'var(--good)');
+    document.getElementById('s2').innerHTML=wrap(VW,VH,s,'경로 + 점구름 지도');
+    let nseen=0; LM.forEach(p=>{ for(let i=0;i<=step;i++)if(Math.hypot(tp[i][0]-p[0],tp[i][1]-p[1])<70){nseen++;break;} });
+    document.getElementById('lab2').innerHTML= step===0?'"한 바퀴"로 지도를 쌓아보세요.':`복원된 랜드마크 <b style="color:var(--v)">${nseen}</b>/${LM.length}개 · 경로와 지도가 함께 자라요(SfM).`; }
+  function play(){ if(timer)clearInterval(timer); step=0; timer=setInterval(()=>{ step=Math.min(step+2,N); render(); if(step>=N){clearInterval(timer);timer=null;} },50); }
+  document.getElementById('go2').onclick=play;
+  document.getElementById('rst2').onclick=()=>{ if(timer)clearInterval(timer); step=0; render(); }; render();
+})();
+
+// ===== STEP 3: drift + loop closure =====
+(function(){ let dist=40, corrected=false;
+  // 진짜는 루프(원형), 추정은 드리프트로 닫히지 않음
+  const Cx=180,Cy=120,R=80;
+  function truePt(t){ const a=-Math.PI/2 + t/100*2*Math.PI; return [Cx+Math.cos(a)*R, Cy+Math.sin(a)*R]; }
+  function render(){ const n=dist;
+    let s=''; // 진짜 루프
+    let dt=''; for(let i=0;i<=n;i++){ const p=truePt(i); dt+=(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)+' '; } s+=`<path d="${dt}" fill="none" stroke="var(--q)" stroke-width="2" stroke-dasharray="5 4"/>`;
+    // 추정: 누적 드리프트(점점 벌어짐). corrected면 끝을 시작으로 당겨 닫음
+    const r=mul(5); let de='',ex=0,ey=0; const epts=[];
+    for(let i=0;i<=n;i++){ const p=truePt(i); const driftScale=corrected?0:1; ex+=(0.18)*driftScale; ey+=(0.10)*driftScale; // 일정 방향 누적 드리프트
+      let px=p[0]+ex*i*0.04*100/100*driftScale*0+ex, py=p[1]+ey;
+      // 단순 드리프트: 진행에 비례해 벗어남
+      px=p[0]+ (corrected?0:1)*(i*0.12); py=p[1]+ (corrected?0:1)*(i*0.06);
+      epts.push([px,py]); }
+    if(corrected){ // 루프클로저: 끝-시작 오차를 전체에 고르게 분배해 펴기
+      const start=epts[0], end=epts[n]; const gapx=start[0]-end[0], gapy=start[1]-end[1];
+      for(let i=0;i<=n;i++){ epts[i][0]+=gapx*(i/n); epts[i][1]+=gapy*(i/n); } }
+    epts.forEach((p,i)=>de+=(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)+' '); s+=`<path d="${de}" fill="none" stroke="${corrected?'var(--good)':'var(--hot)'}" stroke-width="2.5"/>`;
+    s+=`<circle cx="${truePt(0)[0]}" cy="${truePt(0)[1]}" r="5" fill="var(--good)"/><text x="${truePt(0)[0]+8}" y="${truePt(0)[1]}" fill="var(--good)" font-size="10" font-family="monospace">출발</text>`;
+    const end=epts[n]; s+=camTri(end[0],end[1],0,corrected?'var(--good)':'var(--hot)');
+    document.getElementById('s3').innerHTML=wrap(VW,240,s,'드리프트 vs 보정');
+    const gap=Math.hypot(epts[n][0]-truePt(n)[0],epts[n][1]-truePt(n)[1]);
+    document.getElementById('lab3').innerHTML= corrected?`<b style="color:var(--good)">루프 클로저 보정!</b> 시작점과 만난 정보로 누적 오차를 펴 진짜에 가까워졌어요(끝 오차 ≈ ${fmt(gap,0)}). 이 보정이 추정 트랙의 일.`:`이동 ${dist} · 추정(주황)이 드리프트로 진짜(파랑)에서 <b style="color:var(--hot)">${fmt(gap,0)}px</b> 벗어남. 오래갈수록 심해져요.`; }
+  document.getElementById('dist3').addEventListener('input',e=>{dist=+e.target.value;corrected=false;render();});
+  document.getElementById('loop3').onclick=()=>{ dist=100; corrected=true; document.getElementById('dist3').value=100; render(); }; render();
+})();
+</script>
+</body>
+</html>
