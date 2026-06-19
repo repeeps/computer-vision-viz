@@ -129,8 +129,8 @@ function imgSVG(g,cs,extra){ let s=''; for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x
     s+=`<circle cx="${u1}" cy="${IMGY}" r="4" fill="var(--good)"/><circle cx="${u2x}" cy="${IMGY}" r="5" fill="var(--hot)" stroke="#fff" stroke-width="1.5"/>`;
     if(P) s+=`<circle cx="${P[0]}" cy="${P[1]}" r="8" fill="var(--v)" stroke="#fff" stroke-width="1.5"/>`;
     document.getElementById('s1').innerHTML=wrap(VW,VH,s,'두 광선의 교차');
-    const disp=Math.abs(u1-u2x); const depth=P?(YB-P[1]):0;
-    document.getElementById('lab1').innerHTML= P? `시차 ${fmt(disp,0)}px → 교차점 깊이 <b style="color:var(--v)">${fmt(depth,0)}</b>. 오른 점을 왼 점 쪽으로 끌면(시차↓) 교차점이 <b>멀어져요</b>.`:'두 광선이 나란해 교차점이 무한대(멀리).'; }
+    const disp=(u1-C1x)-(u2x-C2x); const depth=P?(YB-P[1]):0; // 진짜 시차(정렬 카메라): 클수록 가까움
+    document.getElementById('lab1').innerHTML= P? `시차 <b style="color:var(--v)">${fmt(disp,0)}px</b> → 교차점 깊이 <b>${fmt(depth,0)}</b>. 오른 점을 <b>왼쪽으로</b> 끌수록 시차↑ → 교차점이 <b>가까워져요</b>(시차=깊이 반비례).`:'두 광선이 나란해 교차점이 무한대(멀리).'; }
   const el=document.getElementById('s1'); let drag=false;
   function set(e){ const sv=el.querySelector('svg'); const r=sv.getBoundingClientRect(); u2x=clamp((e.clientX-r.left)/r.width*VW, C2x-70, u1+40); render(); }
   el.addEventListener('pointerdown',e=>{drag=true;set(e);}); el.addEventListener('pointermove',e=>{if(drag)set(e);});

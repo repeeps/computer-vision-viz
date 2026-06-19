@@ -63,7 +63,7 @@
   <section class="panel" data-panel="2">
     <span class="kicker" style="color:var(--v)">Step 02 — Disparity Map = Depth Map</span>
     <h2>모든 픽셀의 시차 → 거리 지도</h2>
-    <p class="lead">모든 픽셀에서 시차를 재면 <b>시차맵</b>이 나와요. 시차를 거리로 바꾸면(반비례) <b>깊이맵</b>이죠 — <span style="color:rgb(40,90,230)">가까움(파랑)</span> ~ <span style="color:rgb(255,90,0)">멈(주황)</span>. 전경 물체가 배경보다 <b>더 많이 어긋나</b(시차 큼) 가깝게 떠올라요. (경계엔 노이즈가 좀 있어요 — 블록매칭의 한계.)</p>
+    <p class="lead">모든 픽셀에서 시차를 재면 <b>시차맵</b>이 나와요. 시차를 거리로 바꾸면(반비례) <b>깊이맵</b>이죠 — <span style="color:rgb(40,90,230)">가까움(파랑)</span> ~ <span style="color:rgb(255,90,0)">멈(주황)</span>. 전경 물체가 배경보다 <b>더 많이 어긋나</b>(시차 큼) 가깝게 떠올라요. (경계엔 노이즈가 좀 있어요 — 블록매칭의 한계.)</p>
     <div class="three">
       <div><p class="cap">왼 사진</p><div class="scene" id="s2L"></div></div>
       <div><p class="cap">오른 사진</p><div class="scene" id="s2R"></div></div>
@@ -170,7 +170,7 @@ function makeStereo(){ _s=7; const tex=CV.makeImg(SW,SH,()=>0.25+0.6*srng());
     s+=`<text x="20" y="40" fill="var(--ink)" font-size="12" font-family="monospace">시차 = f·B/Z = ${fmt(disp,1)} px</text>`;
     s+=`<rect x="20" y="50" width="${clamp(disp*4,2,300)}" height="16" fill="var(--v)"/>`;
     s+=`<text x="20" y="90" fill="var(--muted)" font-size="11" font-family="monospace">1px 어긋나면 깊이 오차 ≈ ${fmt(dz,1)} (거리 단위)</text>`;
-    s+=`<text x="20" y="118" fill="${disp<2?'var(--hot)':'var(--good)'}" font-size="11.5" font-family="monospace">${disp<2?'시차<2px — 먼 곳, 깊이 흐릿!':'시차 충분 — 깊이 신뢰 가능'}</text>`;
+    s+=`<text x="20" y="118" fill="${disp<5?'var(--hot)':'var(--good)'}" font-size="11.5" font-family="monospace">${disp<5?'시차 작음(<5px) — 먼 곳, 깊이 흐릿!':'시차 충분 — 깊이 신뢰 가능'}</text>`;
     document.getElementById('s3').innerHTML=wrap(W,H,s);
     document.getElementById('lab3').innerHTML=`거리 ${Z}, 베이스라인 ${B} → 시차 ${fmt(disp,1)}px. 멀수록 시차↓(분해능↓). 베이스라인↑ 시차↑(먼 곳 개선) — 단 겹침 줄어듦.`; }
   document.getElementById('z3').addEventListener('input',e=>{Z=+e.target.value;render();});
