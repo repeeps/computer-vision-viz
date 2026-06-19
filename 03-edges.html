@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>03 · 엣지와 그래디언트 — 컴퓨터비전, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  .ctl input[type=range]{min-width:130px;}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:14px;} @media(max-width:600px){.two{grid-template-columns:1fr;}}
+  .two .cap{font-family:'JetBrains Mono',monospace; font-size:11px; text-align:center; margin:0 0 4px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 1 · 이미지는 숫자다 · CH 03</div>
+    <h1>엣지와 그래디언트</h1>
+    <p class="intro">사진에서 가장 정보가 많은 곳은 <b>밝기가 급변하는 자리</b> — 물체의 윤곽이에요. 이걸 <b>엣지</b>라 해요. 평평한 곳은 이웃과 비슷하니 <b>변화(기울기)가 0</b>이고, 경계에선 <b>확 바뀌니 기울기가 커요</b>. "이웃과의 차이"를 보는 컨볼루션 도장(<b>Sobel</b>)으로 이 기울기를 재고, 충분히 가파른 곳만 남기면 깔끔한 윤곽선이 나와요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 변화 = 기울기</button>
+    <button data-s="1">01 · Sobel로 재기</button>
+    <button data-s="2">02 · 강한 곳만 남기기</button>
+    <button data-s="3">03 · 윤곽은 3D의 흔적</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — Change Is Slope</span>
+    <h2>한 줄을 따라가며 밝기의 기울기를 본다</h2>
+    <p class="lead">이미지의 <b>한 가로줄</b>을 따라 밝기를 그래프로 그렸어요(<span style="color:var(--q)">파랑=밝기</span>). 그 <b>기울기</b>(이웃과의 차이, <span style="color:var(--hot)">주황</span>)는 평평한 곳에선 0, <b>경계에서 봉우리</b>가 솟아요. <b>줄 위치</b>를 바꿔 보세요 — 봉우리가 곧 엣지예요.</p>
+    <div class="ctl"><label>줄 위치 y</label><input type="range" id="row0" min="0" max="23" value="11"></div>
+    <div class="two">
+      <div><p class="cap">이미지 (빨간 줄을 스캔)</p><div class="scene" id="s0img"></div></div>
+      <div><p class="cap">그 줄의 밝기와 기울기</p><div class="scene" id="s0plot"></div></div>
+    </div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ "엣지 = 밝기의 기울기가 큰 곳". 가로 변화는 좌우 차이로, 세로 변화는 상하 차이로 재요.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Measure with Sobel</span>
+    <h2>Sobel: 가로·세로 기울기를 한 번에</h2>
+    <p class="lead"><b>Sobel 도장</b> 두 개가 좌우 차이(gx)와 상하 차이(gy)를 재요. 둘을 합치면 <b>기울기 크기</b>(얼마나 급한가)와 <b>방향</b>(어느 쪽으로 급한가)이 나와요. 아래는 <b>기울기 크기</b>(밝을수록 급함)와 그 <b>방향 화살표</b>예요. 화살표는 엣지를 <b>가로지르는</b> 쪽(밝→어둠)을 가리켜요.</p>
+    <div class="ctl"><label><input type="checkbox" id="arr1" checked> 방향 화살표</label></div>
+    <div class="two">
+      <div><p class="cap">원본</p><div class="scene" id="s1in"></div></div>
+      <div><p class="cap">기울기 크기 + 방향</p><div class="scene" id="s1out"></div></div>
+    </div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 기울기 크기 = √(gx²+gy²). 경계의 법선(가로지르는) 방향이 그래디언트 방향이에요.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Keep Only the Strong</span>
+    <h2>임계값으로 깔끔한 윤곽만</h2>
+    <p class="lead">기울기 크기에 <b>임계값</b>을 두면, 약한 변화(그림자·노이즈)는 버리고 <b>뚜렷한 윤곽</b>만 남아요. <b>먼저 살짝 블러</b>하면(노이즈를 평균내) 엣지가 더 깨끗해져요(앞 장 복습). 슬라이더로 임계값과 블러를 조절해 보세요. 이 흐름(블러→기울기→임계값)이 고전 엣지 검출 <b>Canny</b>의 뼈대예요.</p>
+    <div class="ctl"><label>블러</label><input type="range" id="blur2" min="0" max="3" value="1"><label>임계값</label><input type="range" id="th2" min="1" max="100" value="35"></div>
+    <div class="two">
+      <div><p class="cap">원본(노이즈 약간)</p><div class="scene" id="s2in"></div></div>
+      <div><p class="cap" style="color:var(--good)">엣지 (임계값 통과)</p><div class="scene" id="s2out"></div></div>
+    </div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ Canny는 여기에 "가늘게 만들기(NMS)"와 "끊긴 선 잇기(히스테리시스)"를 더해요 — 핵심 직관은 "강한 기울기만".</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — Edges Are Traces of 3D</span>
+    <h2>윤곽은 사실 — 3D가 남긴 흔적</h2>
+    <p class="lead">엣지가 왜 중요할까요? 밝기가 급변하는 자리는 대개 <b>물체의 경계, 깊이가 끊기는 곳, 표면이 꺾이는 곳</b> — 즉 <b>3D 구조가 2D에 남긴 흔적</b>이거든요. 그래서 엣지를 읽으면 거꾸로 3D를 추적할 단서가 생겨요. 다만 엣지만으론 부족해요 — <b>선을 따라가면 어디가 어디인지 헷갈리죠</b>(다음 장 코너의 동기).</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 엣지 선 위 점은 "따라 미끄러져도 비슷"해서 콕 집기 어려워요. <b>두 방향 다 변하는 코너</b>가 답. 다음 → <a href="04-corners.html" style="color:var(--q);font-weight:700">CH 04 · 코너: 변하지 않는 닻</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 그래디언트·엣지 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '03 · 엣지');
+VZ.setupStepper();
+const CV=VZ.CV, fmt=VZ.fmt, clamp=VZ.clamp;
+function imgSVG(g, cs, norm, off, extra){ norm=norm||1; off=off||0; const W=g.w*cs,H=g.h*cs; let s='';
+  for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++){ let v=g.d[y*g.w+x]*norm+off; const c=Math.round(clamp(v,0,1)*255);
+    s+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="rgb(${c},${c},${c})"/>`; }
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}${extra||''}</svg>`; }
+// 합성: 밝은 사각 + 원 + 그라데 배경
+function scene(w,h){ return CV.makeImg(w,h,(x,y)=>{ let v=0.2+0.15*(y/h); if(x>w*0.18&&x<w*0.5&&y>h*0.25&&y<h*0.7)v=0.85; if(Math.hypot(x-w*0.72,y-h*0.45)<w*0.16)v=0.6; return v; }); }
+
+// ===== STEP 0: brightness + slope along a row =====
+(function(){ const g=scene(24,24); let row=11;
+  function render(){ const cs=11;
+    const line=`<rect x="0" y="${row*cs}" width="${g.w*cs}" height="${cs}" fill="none" stroke="var(--hot)" stroke-width="2"/>`;
+    document.getElementById('s0img').innerHTML=imgSVG(g,cs,1,0,line);
+    // 플롯: 밝기 & 기울기
+    const W=g.w*cs, H=160, padB=20; let pl='';
+    let bright=[],slope=[]; for(let x=0;x<g.w;x++){ bright.push(CV.imAt(g,x,row)); }
+    for(let x=0;x<g.w;x++){ slope.push(CV.imAt(g,x+1,row)-CV.imAt(g,x-1,row)); }
+    const px=x=>x/(g.w-1)*(W-10)+5;
+    let db=''; bright.forEach((v,x)=>db+=(x?'L':'M')+px(x)+' '+(H-padB-v*(H-padB-10)));
+    pl+=`<path d="${db}" fill="none" stroke="var(--q)" stroke-width="2"/>`;
+    let ds=''; slope.forEach((v,x)=>ds+=(x?'L':'M')+px(x)+' '+((H-padB)/2 - v*((H-padB)/2-6)*1.4));
+    pl+=`<line x1="5" y1="${(H-padB)/2}" x2="${W-5}" y2="${(H-padB)/2}" stroke="var(--line)" stroke-width="1"/>`;
+    pl+=`<path d="${ds}" fill="none" stroke="var(--hot)" stroke-width="2"/>`;
+    pl+=`<text x="8" y="14" fill="var(--q)" font-size="10" font-family="monospace">밝기</text><text x="50" y="14" fill="var(--hot)" font-size="10" font-family="monospace">기울기(좌우차)</text>`;
+    document.getElementById('s0plot').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${pl}</svg>`;
+    const maxs=Math.max(...slope.map(Math.abs));
+    document.getElementById('lab0').innerHTML=`이 줄의 최대 기울기 ≈ <b style="color:var(--hot)">${fmt(maxs,2)}</b> — 봉우리가 솟은 x가 엣지(사각형·원의 좌우 경계)예요.`; }
+  document.getElementById('row0').addEventListener('input',e=>{row=+e.target.value;render();}); render();
+})();
+
+// ===== STEP 1: Sobel magnitude + direction =====
+(function(){ const g=scene(28,24); const gr=CV.gradient(g); const mx=Math.max(...gr.mag.d)||1;
+  let arrows=true;
+  function render(){ const cs=10; document.getElementById('s1in').innerHTML=imgSVG(g,cs).svg||imgSVG(g,cs);
+    let extra='';
+    if(arrows){ for(let y=2;y<g.h-2;y+=3)for(let x=2;x<g.w-2;x+=3){ const m=CV.imAt(gr.mag,x,y); if(m<mx*0.3)continue; const a=CV.imAt(gr.ang,x,y); const L=cs*1.1; const cxp=x*cs+cs/2, cyp=y*cs+cs/2;
+      extra+=`<line x1="${cxp}" y1="${cyp}" x2="${(cxp+Math.cos(a)*L).toFixed(1)}" y2="${(cyp+Math.sin(a)*L).toFixed(1)}" stroke="var(--hot)" stroke-width="1.4"/><circle cx="${(cxp+Math.cos(a)*L).toFixed(1)}" cy="${(cyp+Math.sin(a)*L).toFixed(1)}" r="1.4" fill="var(--hot)"/>`; } }
+    document.getElementById('s1in').innerHTML=imgSVG(g,cs);
+    document.getElementById('s1out').innerHTML=imgSVG(gr.mag,cs,1/mx,0,extra);
+    document.getElementById('lab1').innerHTML=`기울기 크기 최대 <b>${fmt(mx,2)}</b>. 밝은 띠가 윤곽 = 큰 기울기. 화살표는 밝기가 가장 급히 변하는(경계를 가로지르는) 방향.`; }
+  document.getElementById('arr1').addEventListener('change',e=>{arrows=e.target.checked;render();}); render();
+})();
+
+// ===== STEP 2: threshold (Canny skeleton) =====
+(function(){ const base=scene(40,32); let blur=1, th=35, seed=99;
+  function rng(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
+  function noisy(){ seed=99; const g=CV.imClone(base); for(let i=0;i<g.d.length;i++) g.d[i]=clamp(g.d[i]+(rng()-0.5)*0.18,0,1); return g; }
+  function render(){ const ni=noisy(); let pre=ni; for(let b=0;b<blur;b++) pre=CV.convolve(pre,CV.KERNELS.gaussian);
+    const gr=CV.gradient(pre); const t=th/100;
+    const edge=CV.makeImg(base.w,base.h,(x,y)=> CV.imAt(gr.mag,x,y)>=t?1:0);
+    const cs=7; document.getElementById('s2in').innerHTML=imgSVG(ni,cs);
+    let s=''; for(let y=0;y<edge.h;y++)for(let x=0;x<edge.w;x++){ const on=edge.d[y*edge.w+x]; s+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="${on?'var(--good)':'#0a0e1a'}"/>`; }
+    document.getElementById('s2out').innerHTML=`<svg viewBox="0 0 ${edge.w*cs} ${edge.h*cs}" width="100%">${s}</svg>`;
+    let cnt=0; for(const v of edge.d) cnt+=v;
+    document.getElementById('lab2').innerHTML=`엣지 픽셀 <b style="color:var(--good)">${cnt}</b>개. 블러 ${blur} · 임계 ${(t).toFixed(2)} — 임계값↑ 노이즈는 사라지나 약한 윤곽도 끊겨요. 블러는 지글거림을 줄여 더 깔끔.`; }
+  document.getElementById('blur2').addEventListener('input',e=>{blur=+e.target.value;render();});
+  document.getElementById('th2').addEventListener('input',e=>{th=+e.target.value;render();}); render();
+})();
+
+// ===== STEP 3: edge ambiguity along a line =====
+(function(){ const g=scene(28,24); const gr=CV.gradient(g); const mx=Math.max(...gr.mag.d)||1;
+  const cs=10; const edge=CV.makeImg(g.w,g.h,(x,y)=>CV.imAt(gr.mag,x,y)>mx*0.4?1:0);
+  let s=''; for(let y=0;y<edge.h;y++)for(let x=0;x<edge.w;x++){ const on=edge.d[y*edge.w+x]; s+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="${on?'var(--q)':'#0a0e1a'}"/>`; }
+  // 엣지 위 두 점(같은 변) — 구분 안 됨, 코너 한 점 — 콕 집힘
+  s+=`<circle cx="${6*cs+cs/2}" cy="${6*cs+cs/2}" r="6" fill="none" stroke="var(--hot)" stroke-width="2"/>`;
+  s+=`<circle cx="${6*cs+cs/2}" cy="${12*cs+cs/2}" r="6" fill="none" stroke="var(--hot)" stroke-width="2"/>`;
+  s+=`<text x="${6*cs+cs/2+10}" y="${9*cs}" fill="var(--hot)" font-size="10" font-family="monospace">같은 변 → 헷갈림</text>`;
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${g.w*cs} ${g.h*cs}" width="100%">${s}</svg>`;
+  document.getElementById('lab3').innerHTML=`세로 변 위의 두 점은 <b style="color:var(--hot)">생김새가 비슷</b>해 어느 게 어느 건지 모호해요. 매칭엔 곤란 — 그래서 "콕 집히는" 코너가 필요해요.`;
+})();
+</script>
+</body>
+</html>

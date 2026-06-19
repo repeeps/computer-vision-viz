@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>02 · 컨볼루션 — 컴퓨터비전, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  .ctl input[type=range]{min-width:120px;}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:14px;} @media(max-width:600px){.two{grid-template-columns:1fr;}}
+  .two .cap{font-family:'JetBrains Mono',monospace; font-size:11px; text-align:center; margin:0 0 4px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+  .kgrid{display:inline-grid; grid-template-columns:repeat(3,42px); gap:4px; margin:6px 0;}
+  .kgrid input{width:42px; height:30px; text-align:center; background:var(--panel-2); border:1px solid var(--line); color:var(--ink); border-radius:6px; font-family:monospace; font-size:13px;}
+  .preset{display:flex; gap:6px; flex-wrap:wrap; margin:8px 0;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 1 · 이미지는 숫자다 · CH 02</div>
+    <h1>컨볼루션: 도장 찍기</h1>
+    <p class="intro">사진이 숫자판이라면, 가장 기본적인 "숫자 놀이"는 <b>이웃과 섞기</b>예요. 작은 격자(<b>커널</b>, 일종의 도장)를 사진 위에서 한 칸씩 미끄러뜨리며, 그 자리 픽셀과 이웃들을 <b>커널 무늬대로 가중합</b>해 새 값을 만들어요. 이게 <b>컨볼루션</b>. 놀라운 건 — 블러도, 샤픈도, 엣지 검출도 <b>전부 같은 슬라이딩 연산</b>이고 <b>도장 무늬(커널)만 다를 뿐</b>이라는 거예요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 도장을 미끄러뜨린다</button>
+    <button data-s="1">01 · 무늬만 바꾸면</button>
+    <button data-s="2">02 · 블러 = 노이즈 평균</button>
+    <button data-s="3">03 · 같은 연산, 다른 도장</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — Slide the Stamp</span>
+    <h2>출력 픽셀 하나 = 이웃 9개의 가중합</h2>
+    <p class="lead">왼쪽 이미지 위에서 <b>3×3 도장</b>이 움직여요. 도장이 덮은 9개 픽셀에 <b>커널 숫자</b>를 각각 곱해 더한 값이, 오른쪽 출력의 <b>한 픽셀</b>이 돼요. <b>이미지를 클릭/드래그</b>해 도장을 옮기며, 아래 계산이 어떻게 바뀌는지 보세요.</p>
+    <div class="two">
+      <div><p class="cap">입력 (도장 위치를 끄세요)</p><div class="scene" id="s0in"></div></div>
+      <div><p class="cap">출력 (그 자리 한 픽셀)</p><div class="scene" id="s0out"></div></div>
+    </div>
+    <p class="big" id="calc0" style="font-size:12.5px"></p>
+    <p class="note" style="margin-top:6px">→ 이 작은 곱셈·덧셈을 <b>모든 픽셀에서</b> 반복하면 한 장의 출력 이미지가 나와요. 그게 컨볼루션 한 번.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Change Only the Pattern</span>
+    <h2>커널 숫자를 바꾸면 — 효과가 바뀐다</h2>
+    <p class="lead">아래 <b>9칸에 직접 숫자를 넣거나</b> 프리셋을 눌러보세요. 가운데만 1이면 <b>그대로</b>, 다 같은 양수면 <b>블러(평균)</b>, 가운데 크고 둘레가 음수면 <b>샤픈(차이 강조)</b>, 좌우가 +/−면 <b>세로 엣지</b>. 같은 슬라이딩인데 무늬만 바꿔 전혀 다른 일을 해요.</p>
+    <div class="preset" id="presets"></div>
+    <div class="ctl"><div class="kgrid" id="kg"></div><span style="font-size:12px;color:var(--muted)">합 = <b id="ksum"></b> <span style="color:var(--faint)">(블러류는 합 1이라 밝기 유지)</span></span></div>
+    <div class="two">
+      <div><p class="cap">입력</p><div class="scene" id="s1in"></div></div>
+      <div><p class="cap" id="s1cap">출력</p><div class="scene" id="s1out"></div></div>
+    </div>
+    <p class="big" id="lab1"></p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Blur Averages Out Noise</span>
+    <h2>왜 흐리게 하나? — 노이즈를 평균내려고</h2>
+    <p class="lead">센서엔 늘 <b>지글거리는 노이즈</b>(랜덤한 점 얼룩)가 섞여요. 이웃을 <b>평균</b>내면 랜덤 얼룩은 서로 상쇄돼 <b>매끈</b>해지죠. <b>노이즈</b>와 <b>블러 세기</b>를 조절해 보세요. 단, 너무 흐리면 진짜 경계까지 뭉개져요(트레이드오프).</p>
+    <div class="ctl"><label>노이즈</label><input type="range" id="noise2" min="0" max="40" value="22"><label>블러 세기(횟수)</label><input type="range" id="blur2" min="0" max="5" value="0"></div>
+    <div class="two">
+      <div><p class="cap">노이즈 낀 이미지</p><div class="scene" id="s2in"></div></div>
+      <div><p class="cap" id="s2cap">블러 결과</p><div class="scene" id="s2out"></div></div>
+    </div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ 가우시안 블러는 "가까운 이웃에 더 큰 가중치"를 둔 평균이에요. 그래서 자연스럽게 매끈해지죠.</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — Same Op, Different Stamps</span>
+    <h2>한 줄로 정리 — 도장만 갈아끼우면 된다</h2>
+    <p class="lead">같은 입력에 <b>도장(커널)만 바꿔</b> 여러 효과를 한눈에 비교해요. 전부 <b>똑같은 "미끄러뜨리며 가중합"</b>이고, 무늬가 결과를 정해요. 특히 맨 오른쪽 <b>차이 강조 도장</b>이 만드는 윤곽 — 그게 다음 장의 주인공 <b>엣지</b>예요.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ "이웃과의 차이"를 보는 도장이 밝기 변화를 잡아내요. 다음 → <a href="03-edges.html" style="color:var(--q);font-weight:700">CH 03 · 엣지와 그래디언트</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 컨볼루션 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '02 · 컨볼루션');
+VZ.setupStepper();
+const CV=VZ.CV, fmt=VZ.fmt, clamp=VZ.clamp;
+function imgSVG(g, cs, norm, off){ norm=norm||1; off=off||0; const W=g.w*cs,H=g.h*cs; let s='';
+  for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++){ let v=(g.d[y*g.w+x])*norm+off; const c=Math.round(clamp(v,0,1)*255);
+    s+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="rgb(${c},${c},${c})"/>`; }
+  return {svg:`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`, W, H}; }
+function shape(w,h){ return CV.makeImg(w,h,(x,y)=>{ const d=Math.hypot(x-w*0.42,y-h*0.5); let v=d<w*0.22?0.85:0.2; if(x>w*0.6&&y>h*0.55)v=0.6; return v+0.0; }); }
+
+// ===== STEP 0: slide stamp, compute one pixel =====
+(function(){ const g=shape(12,12); const ker=CV.KERNELS.gaussian; let px=6, py=6;
+  function render(){ const cs=22; const inb=imgSVG(g,cs);
+    // 도장 오버레이(3x3) + 입력
+    let ov=''; for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){ const x=px+i,y=py+j; if(x<0||y<0||x>=g.w||y>=g.h)continue;
+      ov+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="none" stroke="var(--hot)" stroke-width="2"/>`; }
+    ov+=`<rect x="${px*cs}" y="${py*cs}" width="${cs}" height="${cs}" fill="rgba(251,191,36,.25)"/>`;
+    document.getElementById('s0in').innerHTML=inb.svg.replace('</svg>',ov+'</svg>');
+    // 출력: 같은 자리 한 픽셀 강조 (전체 출력 흐리게 + 그 칸만 또렷)
+    const out=CV.convolve(g,ker); const ob=imgSVG(out,cs);
+    let oo=`<rect x="${px*cs}" y="${py*cs}" width="${cs}" height="${cs}" fill="none" stroke="var(--good)" stroke-width="3"/>`;
+    document.getElementById('s0out').innerHTML=ob.svg.replace('</svg>',oo+'</svg>');
+    // 계산식
+    let terms=[]; let sum=0; for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){ const kv=ker[(j+1)*3+(i+1)]; const pv=CV.imAt(g,px+i,py+j); sum+=kv*pv; terms.push(`${kv.toFixed(2)}×${(pv*255|0)}`); }
+    document.getElementById('calc0').innerHTML=`출력[${px},${py}] = ${terms.slice(0,3).join(' + ')} + … = <b style="color:var(--good)">${Math.round(sum*255)}</b> (가우시안 블러 = 가까운 이웃에 큰 가중치)`; }
+  const el=document.getElementById('s0in'); let drag=false;
+  function set(e){ const sv=el.querySelector('svg'); if(!sv)return; const r=sv.getBoundingClientRect(); px=clamp(Math.floor((e.clientX-r.left)/r.width*g.w),0,g.w-1); py=clamp(Math.floor((e.clientY-r.top)/r.height*g.h),0,g.h-1); render(); }
+  el.addEventListener('pointerdown',e=>{drag=true;set(e);}); el.addEventListener('pointermove',e=>{if(drag)set(e);});
+  const up=()=>drag=false; el.addEventListener('pointerup',up); el.addEventListener('pointerleave',up); render();
+})();
+
+// ===== STEP 1: editable kernel + presets =====
+(function(){ const g=shape(20,20); let k=CV.KERNELS.gaussian.slice();
+  const presets={ '그대로':CV.KERNELS.identity, '블러':CV.KERNELS.box, '가우시안':CV.KERNELS.gaussian, '샤픈':CV.KERNELS.sharpen, '세로 엣지':CV.KERNELS.sobelX, '윤곽':CV.KERNELS.outline };
+  document.getElementById('presets').innerHTML=Object.keys(presets).map(n=>`<button class="btn" data-k="${n}">${n}</button>`).join('');
+  const kg=document.getElementById('kg'); kg.innerHTML=k.map((v,i)=>`<input data-i="${i}" value="${v}">`).join('');
+  function readK(){ k=[...kg.querySelectorAll('input')].map(inp=>parseFloat(inp.value)||0); }
+  function writeK(){ [...kg.querySelectorAll('input')].forEach((inp,i)=>inp.value=(+k[i].toFixed(3))); }
+  function render(){ const sum=k.reduce((a,b)=>a+b,0); document.getElementById('ksum').textContent=sum.toFixed(2);
+    const cs=11; document.getElementById('s1in').innerHTML=imgSVG(g,cs).svg;
+    const out=CV.convolve(g,k); // 엣지류(합~0)는 0.5 오프셋으로 보이게
+    const isEdge=Math.abs(sum)<0.01; document.getElementById('s1out').innerHTML=imgSVG(out,cs,isEdge?1:1,isEdge?0.5:0).svg;
+    document.getElementById('s1cap').textContent= isEdge?'출력 (차이=회색 기준 ±)':'출력';
+    document.getElementById('lab1').innerHTML=`커널 합 ${sum.toFixed(2)} — ${Math.abs(sum-1)<0.01?'<b>밝기 유지</b>(블러/그대로/샤픈류)':isEdge?'<b>합≈0</b> → 변화(차이)만 남는 <b>엣지류</b>':'합이 1이 아니라 전체 밝기가 변해요'}.`; }
+  kg.addEventListener('input',()=>{ readK(); render(); });
+  document.getElementById('presets').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return; k=presets[b.dataset.k].slice(); writeK(); render(); });
+  render();
+})();
+
+// ===== STEP 2: blur removes noise =====
+(function(){ const base=shape(28,22); let noise=22, blur=0, seed=12345;
+  function rng(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
+  function noisy(){ seed=12345; const g=CV.imClone(base); for(let i=0;i<g.d.length;i++) g.d[i]=clamp(g.d[i]+(rng()-0.5)*2*(noise/100),0,1); return g; }
+  function render(){ const ni=noisy(); let out=ni; for(let b=0;b<blur;b++) out=CV.convolve(out,CV.KERNELS.gaussian);
+    const cs=9; document.getElementById('s2in').innerHTML=imgSVG(ni,cs).svg; document.getElementById('s2out').innerHTML=imgSVG(out,cs).svg;
+    document.getElementById('s2cap').textContent= blur===0?'블러 0회 (그대로)':`가우시안 ${blur}회`;
+    // 노이즈 척도: 평탄 영역 분산
+    function flatVar(im){ let s=0,s2=0,n=0; for(let y=2;y<6;y++)for(let x=2;x<6;x++){ const v=im.d[y*im.w+x]; s+=v;s2+=v*v;n++; } return s2/n-(s/n)**2; }
+    document.getElementById('lab2').innerHTML=`배경 지글거림(분산): 원본 <b>${fmt(flatVar(ni),4)}</b> → 블러 후 <b style="color:var(--good)">${fmt(flatVar(out),4)}</b>. ${blur>=3?'많이 흐려졌지만 경계도 뭉개졌죠(트레이드오프).':'블러를 올려 얼룩이 평균돼 줄어드는 걸 보세요.'}`; }
+  document.getElementById('noise2').addEventListener('input',e=>{noise=+e.target.value;render();});
+  document.getElementById('blur2').addEventListener('input',e=>{blur=+e.target.value;render();}); render();
+})();
+
+// ===== STEP 3: gallery =====
+(function(){ const g=shape(20,20);
+  const items=[['그대로',CV.KERNELS.identity],['블러',CV.KERNELS.box],['샤픈',CV.KERNELS.sharpen],['차이 강조(엣지)',CV.KERNELS.outline]];
+  const cs=8, gap=16, pad=10; const pw=g.w*cs; const W=pad*2+items.length*pw+(items.length-1)*gap; const H=g.h*cs+34;
+  let inner='';
+  items.forEach((it,i)=>{ const ox=pad+i*(pw+gap); const out=CV.convolve(g,it[1]); const sum=it[1].reduce((a,b)=>a+b,0); const isE=Math.abs(sum)<0.01;
+    let s=''; for(let y=0;y<out.h;y++)for(let x=0;x<out.w;x++){ let v=out.d[y*out.w+x]+(isE?0.5:0); const c=Math.round(clamp(v,0,1)*255); s+=`<rect x="${ox+x*cs}" y="${26+y*cs}" width="${cs}" height="${cs}" fill="rgb(${c},${c},${c})"/>`; }
+    inner+=s+`<text x="${ox+pw/2}" y="18" fill="${i===3?'var(--good)':'var(--muted)'}" font-size="10.5" font-family="monospace" text-anchor="middle">${it[0]}</text>`; });
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${inner}</svg>`;
+  document.getElementById('lab3').innerHTML=`네 결과 모두 <b>같은 컨볼루션</b> — 도장(커널) 무늬만 달라요. 맨 오른쪽 "차이 강조"가 윤곽(엣지)을 뽑죠.`;
+})();
+</script>
+</body>
+</html>

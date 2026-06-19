@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>01 · 픽셀: 빛을 숫자로 — 컴퓨터비전, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted); min-width:84px;}
+  .ctl input[type=range]{flex:1; min-width:140px;}
+  .three{display:grid; grid-template-columns:repeat(3,1fr); gap:10px;} @media(max-width:560px){.three{grid-template-columns:1fr;}}
+  .three .cap{font-family:'JetBrains Mono',monospace; font-size:11px; text-align:center; margin:0 0 4px;}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 1 · 이미지는 숫자다 · CH 01</div>
+    <h1>픽셀: 빛을 숫자로</h1>
+    <p class="intro">컴퓨터에게 사진은 그림이 아니라 <b>숫자판</b>이에요. 화면을 충분히 확대하면 작은 사각형(<b>픽셀</b>)들이 보이고, 각 픽셀엔 <b>밝기를 나타내는 숫자</b> 하나(흑백) 또는 빨강·초록·파랑 <b>세 숫자</b>(컬러)가 들어 있죠. 컴퓨터비전의 모든 마법은 결국 <b>이 숫자들을 가지고 노는 일</b>이에요. 그 첫 장을 엽니다.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 그림은 숫자판</button>
+    <button data-s="1">01 · 색은 숫자 3장</button>
+    <button data-s="2">02 · 밝기 인구조사</button>
+    <button data-s="3">03 · 모든 것의 토대</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — A Photo Is a Grid of Numbers</span>
+    <h2>확대하면 — 숫자가 보인다</h2>
+    <p class="lead">작은 흑백 이미지예요. <b>숫자 보기</b>를 켜면 각 픽셀의 <b>밝기 값(0=검정 ~ 255=흰색)</b>이 드러나요. 칸에 <b>마우스를 올리면</b> 그 값이 커져요. 우리가 "그림"이라 부르는 건 사실 <b>이 숫자표</b>일 뿐이에요.</p>
+    <div class="ctl"><button class="btn" id="tog0">숫자 보기 ⟷ 그림 보기</button> <span class="big" id="hov0"></span></div>
+    <div class="scene" id="s0"></div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ 밝기 하나당 숫자 하나. 16×16짜리 작은 사진도 숫자 256개예요. 진짜 사진은 수백만 개고요.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Color = Three Layers</span>
+    <h2>컬러 = 빨강·초록·파랑 세 장의 겹</h2>
+    <p class="lead">컬러 사진은 흑백 <b>세 장</b>을 겹친 거예요 — <span style="color:#ff6b6b">빨강(R)</span>, <span style="color:#51cf66">초록(G)</span>, <span style="color:#5b8cff">파랑(B)</span> 각각의 밝기. 세 겹을 합치면 색이 나와요. 아래에서 원본과 <b>세 채널</b>을 비교하세요. 채널을 끄면(슬라이더 0) 그 색이 빠진 게 보여요.</p>
+    <div class="ctl"><label>R</label><input type="range" id="rW" min="0" max="100" value="100"><label>G</label><input type="range" id="gW" min="0" max="100" value="100"><label>B</label><input type="range" id="bW" min="0" max="100" value="100"></div>
+    <div class="three">
+      <div><p class="cap" style="color:var(--ink)">합친 색 (R·G·B)</p><div class="scene" id="s1c"></div></div>
+      <div><p class="cap" style="color:#ff6b6b">R 채널</p><div class="scene" id="s1r"></div></div>
+      <div><p class="cap" style="color:#5b8cff">B 채널</p><div class="scene" id="s1b"></div></div>
+    </div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 채널 하나하나는 그냥 흑백 숫자판(밝을수록 그 색이 강함). 그래서 흑백에서 배운 건 컬러에도 그대로 통해요.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — A Census of Brightness</span>
+    <h2>히스토그램: 밝기의 인구조사 + 가장 단순한 분할</h2>
+    <p class="lead"><b>히스토그램</b>은 "어떤 밝기의 픽셀이 몇 개인가"를 센 막대그래프예요(사진의 인구조사). 여기서 <b>임계값</b> 하나를 정해 "이보다 밝으면 물체, 어두우면 배경"으로 나누면 — 가장 단순한 <b>분할(segmentation)</b>이 돼요. <b>임계값</b>을 끌어 물체가 깔끔히 떨어지는 지점을 찾아보세요.</p>
+    <div class="ctl"><label>임계값</label><input type="range" id="th2" min="0" max="255" value="128"><span class="big" id="th2v" style="min-width:48px"></span></div>
+    <div class="three" style="grid-template-columns:1fr 1fr;">
+      <div><p class="cap" style="color:var(--ink)">원본 + 히스토그램</p><div class="scene" id="s2h"></div></div>
+      <div><p class="cap" style="color:var(--good)">임계값으로 나눈 결과</p><div class="scene" id="s2b"></div></div>
+    </div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ 두 봉우리(물체·배경) 사이 골짜기에 임계값을 두면 잘 갈려요. 색·밝기로 나누는 게 인식의 가장 소박한 출발점.</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — The Foundation of Everything</span>
+    <h2>숫자판이면 — 계산할 수 있다</h2>
+    <p class="lead">사진이 숫자판이라는 건 강력해요 — <b>더하고, 빼고, 평균 내고, 차이를 볼 수</b> 있다는 뜻이니까요. 다음 장부터 우리는 이 숫자들을 <b>이웃끼리 섞어</b> 흐리게도(블러) 하고 <b>차이를 강조해</b> 윤곽도(엣지) 뽑아요. 그 모든 게 "숫자 가지고 놀기"예요.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 첫 번째 "숫자 놀이"는 이웃을 섞는 <b>컨볼루션</b>이에요. 다음 → <a href="02-convolution.html" style="color:var(--q);font-weight:700">CH 02 · 컨볼루션: 도장 찍기</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 픽셀·채널·히스토그램 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '01 · 픽셀');
+VZ.setupStepper();
+const CV=VZ.CV, fmt=VZ.fmt, clamp=VZ.clamp;
+// 픽셀 격자 렌더: 이미지 g(0..1), 셀크기 cs, 숫자표시 showNum, 하이라이트 hi=[x,y]
+function gridSVG(g, cs, showNum, hi){ const W=g.w*cs, H=g.h*cs; let s='';
+  for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++){ const v=g.d[y*g.w+x]; const c=Math.round(v*255);
+    const big = hi && hi[0]===x && hi[1]===y;
+    s+=`<rect data-x="${x}" data-y="${y}" x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="rgb(${c},${c},${c})" stroke="${big?'var(--hot)':'rgba(255,255,255,.06)'}" stroke-width="${big?2:.5}"/>`;
+    if(showNum) s+=`<text x="${x*cs+cs/2}" y="${y*cs+cs/2+3}" fill="${v>0.5?'#000':'#aaa'}" font-size="${Math.min(9,cs*0.42)}" font-family="monospace" text-anchor="middle">${c}</text>`;
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`; }
+// 합성 흑백 이미지(원반+그라데이션 배경) — 16x16
+function scene0(){ return CV.makeImg(16,16,(x,y)=>{ const bg=0.15+0.4*(y/15); const d=Math.hypot(x-7,y-6); return d<4.5? 0.92 : bg; }); }
+
+// ===== STEP 0 =====
+(function(){ const g=scene0(); let showNum=true, hi=null;
+  function render(){ document.getElementById('s0').innerHTML=gridSVG(g,26,showNum,hi);
+    const el=document.querySelector('#s0 svg'); el.querySelectorAll('rect').forEach(r=>{ r.style.cursor='crosshair';
+      r.addEventListener('pointerenter',()=>{ hi=[+r.dataset.x,+r.dataset.y]; const v=Math.round(g.d[hi[1]*g.w+hi[0]]*255);
+        document.getElementById('hov0').textContent='이 픽셀 값 = '+v; render(); }); });
+    document.getElementById('lab0').innerHTML= showNum?`각 칸 = 밝기 숫자(0~255). 이게 사진의 진짜 정체예요.`:`숫자를 색으로 칠하면 우리가 보던 "그림". 같은 데이터, 다른 표현.`; }
+  document.getElementById('tog0').onclick=()=>{ showNum=!showNum; render(); }; render();
+})();
+
+// ===== STEP 1: RGB channels =====
+(function(){ const W=18,H=14;
+  // 합성 컬러: 하늘(파랑 그라데), 태양(노랑=R+G), 언덕(초록)
+  function rgbAt(x,y){ let R,G,B; const ny=y/(H-1);
+    if(y> H*0.62){ R=0.18; G=0.5+0.3*(x/W); B=0.2; } // 언덕(초록)
+    else { R=0.25+0.5*ny; G=0.45+0.4*ny; B=0.95-0.3*ny; } // 하늘
+    if(Math.hypot(x-4,y-4)<2.6){ R=0.98; G=0.85; B=0.2; } // 태양
+    return [R,G,B]; }
+  let rW=1,gW=1,bW=1;
+  function colorSVG(){ const cs=16; let s=''; for(let y=0;y<H;y++)for(let x=0;x<W;x++){ const [R,G,B]=rgbAt(x,y);
+    s+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="rgb(${Math.round(R*rW*255)},${Math.round(G*gW*255)},${Math.round(B*bW*255)})"/>`; }
+    return `<svg viewBox="0 0 ${W*cs} ${H*cs}" width="100%">${s}</svg>`; }
+  function chanSVG(idx,tint){ const cs=16; let s=''; for(let y=0;y<H;y++)for(let x=0;x<W;x++){ const v=rgbAt(x,y)[idx]; const c=Math.round(v*255);
+    const col = tint==='r'?`rgb(${c},${Math.round(c*.25)},${Math.round(c*.25)})`: tint==='b'?`rgb(${Math.round(c*.3)},${Math.round(c*.5)},${c})`:`rgb(${c},${c},${c})`;
+    s+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="${col}"/>`; }
+    return `<svg viewBox="0 0 ${W*cs} ${H*cs}" width="100%">${s}</svg>`; }
+  function render(){ document.getElementById('s1c').innerHTML=colorSVG();
+    document.getElementById('s1r').innerHTML=chanSVG(0,'r');
+    document.getElementById('s1b').innerHTML=chanSVG(2,'b');
+    document.getElementById('lab1').innerHTML=`태양은 <b style="color:#ff6b6b">R</b>·<b style="color:#51cf66">G</b>가 높고 <b style="color:#5b8cff">B</b>는 낮아 노랑. R 슬라이더를 0으로 내리면 태양이 어두워져요(빨강 성분 빠짐).`; }
+  document.getElementById('rW').addEventListener('input',e=>{rW=e.target.value/100;render();});
+  document.getElementById('gW').addEventListener('input',e=>{gW=e.target.value/100;render();});
+  document.getElementById('bW').addEventListener('input',e=>{bW=e.target.value/100;render();}); render();
+})();
+
+// ===== STEP 2: histogram + threshold =====
+(function(){ const g=CV.makeImg(20,16,(x,y)=>{ const d=Math.hypot(x-10,y-8); const obj=d<5? 0.78+0.08*Math.sin(x+y):0; const bg=0.18+0.06*Math.sin(x*0.7); return Math.max(bg,obj); });
+  let th=128;
+  function histSVG(){ const bins=32, h=new Array(bins).fill(0); for(const v of g.d) h[Math.min(bins-1,Math.floor(v*bins))]++;
+    const mx=Math.max(...h); const W=320,H=150, b=W/bins; let s=`<rect x="0" y="0" width="${W}" height="${H}" fill="none"/>`;
+    for(let i=0;i<bins;i++){ const bh=(h[i]/mx)*(H-30); const bright=Math.round((i+0.5)/bins*255);
+      s+=`<rect x="${i*b+1}" y="${H-20-bh}" width="${b-2}" height="${bh}" fill="rgb(${bright},${bright},${bright})" stroke="rgba(255,255,255,.1)" stroke-width=".5"/>`; }
+    const tx=(th/255)*W; s+=`<line x1="${tx}" y1="6" x2="${tx}" y2="${H-20}" stroke="var(--hot)" stroke-width="2"/><text x="${tx}" y="${H-6}" fill="var(--hot)" font-size="11" font-family="monospace" text-anchor="middle">임계 ${th}</text>`;
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`; }
+  function binSVG(){ const cs=14; let s=''; const t=th/255; for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++){ const on=g.d[y*g.w+x]>=t;
+    s+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="${on?'var(--good)':'#0c1020'}"/>`; }
+    return `<svg viewBox="0 0 ${g.w*cs} ${g.h*cs}" width="100%">${s}</svg>`; }
+  function render(){ document.getElementById('th2v').textContent=th; document.getElementById('s2h').innerHTML=histSVG(); document.getElementById('s2b').innerHTML=binSVG();
+    const t=th/255; let on=0; for(const v of g.d) if(v>=t) on++;
+    document.getElementById('lab2').innerHTML=`물체로 분류된 픽셀 <b style="color:var(--good)">${on}</b> / ${g.d.length}. 임계값을 두 봉우리 사이 골짜기(≈100~140)에 두면 원이 깔끔히 떨어져요.`; }
+  document.getElementById('th2').addEventListener('input',e=>{th=+e.target.value;render();}); render();
+})();
+
+// ===== STEP 3: recap (image arithmetic) =====
+(function(){ const g=scene0();
+  // 원본 + "이웃 평균(블러)" + "이웃 차이(엣지)" 미니 미리보기
+  const blur=CV.convolve(g,CV.KERNELS.box); const grad=CV.gradient(g);
+  function mini(im,cs,norm){ let s=''; for(let y=0;y<im.h;y++)for(let x=0;x<im.w;x++){ let v=im.d[y*im.w+x]; if(norm)v=Math.min(1,v/norm); const c=Math.round(clamp(v,0,1)*255);
+    s+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="rgb(${c},${c},${c})"/>`; } return s; }
+  const cs=11, gap=20, W=g.w*cs*3+gap*2+20, H=g.h*cs+34;
+  let inner='';
+  const panels=[['원본',g,0],['이웃 평균 = 블러',blur,0],['이웃 차이 = 엣지',grad.mag,3]];
+  panels.forEach((p,i)=>{ const ox=10+i*(g.w*cs+gap); inner+=`<g transform="translate(${ox},26)">${mini(p[1],cs,p[2])}</g>`;
+    inner+=`<text x="${ox+g.w*cs/2}" y="18" fill="var(--muted)" font-size="11" font-family="monospace" text-anchor="middle">${p[0]}</text>`;
+    if(i<2) inner+=`<text x="${ox+g.w*cs+gap/2}" y="${26+g.h*cs/2}" fill="var(--q)" font-size="14" text-anchor="middle">→</text>`; });
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${inner}</svg>`;
+  document.getElementById('lab3').innerHTML=`같은 숫자판에 <b>이웃 평균</b>을 내면 흐려지고, <b>이웃 차이</b>를 보면 윤곽이 떠올라요 — 다음 두 장의 예고편이에요.`;
+})();
+</script>
+</body>
+</html>
