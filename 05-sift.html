@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>05 · SIFT — 컴퓨터비전, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  .ctl input[type=range]{min-width:130px;}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:14px;} @media(max-width:600px){.two{grid-template-columns:1fr;}}
+  .two .cap{font-family:'JetBrains Mono',monospace; font-size:11px; text-align:center; margin:0 0 4px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 2 · 무엇을 붙잡을까 · CH 05</div>
+    <h1>SIFT: 크기가 변해도 알아보는 지문</h1>
+    <p class="intro">코너는 훌륭한 닻이지만 약점이 있어요 — 사진이 <b>확대·축소</b>되거나 <b>회전</b>하면 작은 창으로 본 모습이 달라져 못 알아볼 수 있죠. <b>SIFT</b>의 두 아이디어가 이걸 해결해요: ① <b>여러 배율로 보고</b> 특징에 딱 맞는 크기를 골라(스케일 불변), ② 그 자리 주변을 <b>방향의 분포(지문)</b>로 요약해 회전·조명에 강하게. 그러면 같은 점을 <b>어떤 사진에서도</b> 다시 찾을 수 있어요. (지문을 만드는 내부 계산은 블랙박스로 두고, 두 핵심 직관만 봅니다.)</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 고정 창의 한계</button>
+    <button data-s="1">01 · 맞는 배율 고르기</button>
+    <button data-s="2">02 · 방향 지문</button>
+    <button data-s="3">03 · 어떤 사진에서도</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — Fixed Window Breaks</span>
+    <h2>같은 무늬인데 — 크기가 변하면 못 알아본다</h2>
+    <p class="lead">같은 점(블롭)을 <b>가까이/멀리서</b> 찍으면 사진 속 크기가 달라져요. 그런데 검출 창이 <b>고정 크기</b>면 — 작을 땐 무늬 전체가 들어오고, 커지면 <b>일부만</b> 보여 전혀 다른 것처럼 보이죠. <b>확대</b> 슬라이더로 같은 창이 어떻게 깨지는지 보세요.</p>
+    <div class="ctl"><label>피사체 확대(줌)</label><input type="range" id="zoom0" min="3" max="11" value="4"></div>
+    <div class="two">
+      <div><p class="cap">사진 (고정 창 = 주황)</p><div class="scene" id="s0img"></div></div>
+      <div><p class="cap">고정 창이 본 것</p><div class="scene" id="s0win"></div></div>
+    </div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ 창 크기를 무늬에 <b>맞춰</b> 줘야 같은 걸 같다고 볼 수 있어요. 어떻게 맞출까?</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Pick the Right Scale</span>
+    <h2>여러 배율로 보고, 가장 잘 맞는 크기를 고른다</h2>
+    <p class="lead">특징마다 <b>딱 맞는 크기(특성 스케일)</b>가 있어요. 창 반지름을 키우며 <b>중심과 주변의 대비</b>를 재면, 창이 무늬 크기와 <b>맞아떨어질 때 가장 큰 응답</b>이 나와요(아래 곡선의 봉우리). <b>블롭 크기</b>를 바꿔 보세요 — 봉우리(고른 크기)가 따라 움직이죠. 그래서 사진이 커져도 <b>같은 특징을 같은 크기로</b> 찾아내요.</p>
+    <div class="ctl"><label>블롭 크기</label><input type="range" id="bsz1" min="3" max="11" value="6"><label>창 반지름</label><input type="range" id="wr1" min="1" max="14" value="6"></div>
+    <div class="two">
+      <div><p class="cap">블롭 + 창(주황)</p><div class="scene" id="s1img"></div></div>
+      <div><p class="cap">창 크기별 대비 응답</p><div class="scene" id="s1curve"></div></div>
+    </div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ "응답이 가장 큰 크기"가 그 특징의 스케일. 진짜 SIFT는 여러 배율(피라미드)에서 이걸 자동으로 골라요.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — A Fingerprint of Directions</span>
+    <h2>주변의 "방향 분포"로 지문을 만든다</h2>
+    <p class="lead">고른 크기의 패치 안에서 <b>밝기가 어느 방향으로 변하는지</b>(그래디언트 방향)를 모아 막대그래프(<b>방향 지문</b>)로 요약해요. 핵심은 — 패치를 <b>회전</b>시켜도, <b>가장 센 방향에 맞춰 돌려놓으면</b> 지문 모양이 <b>그대로</b>라는 것. 그래서 회전한 사진에서도 같은 지문으로 알아봐요. <b>회전</b> 슬라이더를 돌려 정렬된 지문이 안 변하는 걸 확인하세요.</p>
+    <div class="ctl"><label>패치 회전</label><input type="range" id="rot2" min="0" max="350" step="10" value="0"></div>
+    <div class="two">
+      <div><p class="cap">패치(회전됨)</p><div class="scene" id="s2patch"></div></div>
+      <div><p class="cap">방향 지문 (정렬 후)</p><div class="scene" id="s2hist"></div></div>
+    </div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ 128개 숫자로 된 진짜 SIFT 지문도 원리는 같아요 — "주변 방향들의 요약". 조명이 전체로 밝아져도(스케일) 방향 분포는 잘 안 변해요.</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — Recognizable Anywhere</span>
+    <h2>크기·회전·조명이 바뀌어도 — 같은 지문</h2>
+    <p class="lead">스케일을 고르고(①) 방향 지문을 만들면(②), 같은 점은 <b>확대됐든 회전했든 어두워졌든</b> 비슷한 지문을 가져요. 그래서 두 사진에서 <b>지문이 닮은 것끼리 짝</b>지으면 "같은 점"을 찾을 수 있죠 — 그게 다음 장 <b>매칭</b>이에요. 아래는 같은 특징의 세 변형이 비슷한 지문을 갖는 모습이에요.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 닮은 지문끼리 잇고, 그 짝들로 두 사진을 포개요. 다음 → <a href="06-hough.html" style="color:var(--q);font-weight:700">CH 06 · 허프 변환</a> · 그 뒤 <a href="07-homography.html" style="color:var(--q)">07 매칭·호모그래피</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 스케일·방향 지문 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '05 · SIFT');
+VZ.setupStepper();
+const CV=VZ.CV, fmt=VZ.fmt, clamp=VZ.clamp;
+function blobImg(w,h,cx,cy,r){ return CV.makeImg(w,h,(x,y)=>{ const d=Math.hypot(x-cx,y-cy); return d<=r?0.9: d<=r+2?0.9-0.6*((d-r)/2):0.12; }); }
+function gray(v){ const c=Math.round(clamp(v,0,1)*255); return `rgb(${c},${c},${c})`; }
+function imgSVG(g,cs,extra){ let s=''; for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++) s+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="${gray(g.d[y*g.w+x])}"/>`; return `<svg viewBox="0 0 ${g.w*cs} ${g.h*cs}" width="100%">${s}${extra||''}</svg>`; }
+
+// ===== STEP 0: fixed window breaks under zoom =====
+(function(){ let zoom=4; const W=36,H=28, WINR=3;
+  function render(){ const g=blobImg(W,H,W*0.42,H*0.5,zoom); const cs=8;
+    const wx=Math.round(W*0.42), wy=Math.round(H*0.5);
+    const box=`<rect x="${(wx-WINR)*cs}" y="${(wy-WINR)*cs}" width="${(2*WINR+1)*cs}" height="${(2*WINR+1)*cs}" fill="none" stroke="var(--hot)" stroke-width="2"/>`;
+    document.getElementById('s0img').innerHTML=imgSVG(g,cs,box);
+    // 창이 본 것(확대)
+    const wc=24; let s=''; for(let j=-WINR;j<=WINR;j++)for(let i=-WINR;i<=WINR;i++){ const v=CV.imAt(g,wx+i,wy+j); s+=`<rect x="${(i+WINR)*wc}" y="${(j+WINR)*wc}" width="${wc}" height="${wc}" fill="${gray(v)}"/>`; }
+    document.getElementById('s0win').innerHTML=`<svg viewBox="0 0 ${(2*WINR+1)*wc} ${(2*WINR+1)*wc}" width="100%">${s}</svg>`;
+    const fits = zoom<=WINR+0.5;
+    document.getElementById('lab0').innerHTML= fits?`블롭(r=${zoom})이 창(r=${WINR})에 <b style="color:var(--good)">들어와요</b> — 무늬 전체가 보임.`:`블롭(r=${zoom})이 창(r=${WINR})보다 <b style="color:var(--hot)">커서</b> — 창엔 거의 단색만. 같은 무늬인데 못 알아봐요.`; }
+  document.getElementById('zoom0').addEventListener('input',e=>{zoom=+e.target.value;render();}); render();
+})();
+
+// ===== STEP 1: scale selection (center-surround) =====
+(function(){ let bsz=6, wr=6; const W=40,H=34;
+  function resp(g,cx,cy,R){ let si=0,ni=0,so=0,no=0; const Ro=R*1.8; for(let j=-Ro;j<=Ro;j++)for(let i=-Ro;i<=Ro;i++){ const d=Math.hypot(i,j); const v=CV.imSample(g,cx+i,cy+j); if(d<=R){si+=v;ni++;}else if(d<=Ro){so+=v;no++;} } return (si/ni)-(so/no); }
+  function render(){ const g=blobImg(W,H,W/2,H/2,bsz); const cs=7;
+    const box=`<circle cx="${W/2*cs}" cy="${H/2*cs}" r="${wr*cs}" fill="none" stroke="var(--hot)" stroke-width="2"/>`;
+    document.getElementById('s1img').innerHTML=imgSVG(g,cs,box);
+    // 응답 곡선
+    const curve=[]; let best=1,bv=-9; for(let r=1;r<=14;r++){ const v=resp(g,W/2,H/2,r); curve.push(v); if(v>bv){bv=v;best=r;} }
+    const PW=280,PH=200,padB=24,padL=10; const mx=Math.max(...curve),mn=Math.min(...curve,0);
+    const xx=r=>padL+(r-1)/13*(PW-padL-8); const yy=v=>PH-padB-(v-mn)/(mx-mn||1)*(PH-padB-12);
+    let d=''; curve.forEach((v,i)=>d+=(i?'L':'M')+xx(i+1).toFixed(1)+' '+yy(v).toFixed(1)+' ');
+    let s=`<path d="${d}" fill="none" stroke="var(--q)" stroke-width="2"/>`;
+    s+=`<line x1="${xx(best)}" y1="12" x2="${xx(best)}" y2="${PH-padB}" stroke="var(--good)" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+    s+=`<circle cx="${xx(best)}" cy="${yy(bv)}" r="4" fill="var(--good)"/>`;
+    s+=`<line x1="${xx(wr)}" y1="12" x2="${xx(wr)}" y2="${PH-padB}" stroke="var(--hot)" stroke-width="1.5"/>`;
+    s+=`<text x="${padL}" y="${PH-8}" fill="var(--muted)" font-size="10" font-family="monospace">창 반지름 →</text>`;
+    s+=`<text x="${xx(best)}" y="10" fill="var(--good)" font-size="10" font-family="monospace" text-anchor="middle">고른 크기 ${best}</text>`;
+    document.getElementById('s1curve').innerHTML=`<svg viewBox="0 0 ${PW} ${PH}" width="100%">${s}</svg>`;
+    document.getElementById('lab1').innerHTML=`블롭 크기 ${bsz} → 대비가 가장 큰 창 = <b style="color:var(--good)">${best}</b> (≈블롭 크기). 블롭을 키우면 봉우리도 오른쪽으로 — <b>특징 크기를 따라가요</b>.`; }
+  document.getElementById('bsz1').addEventListener('input',e=>{bsz=+e.target.value;render();});
+  document.getElementById('wr1').addEventListener('input',e=>{wr=+e.target.value;render();}); render();
+})();
+
+// 방향 지문(8빈) — 패치를 angle(rad)로 회전 샘플 후 그래디언트 방향 히스토그램, 최대빈에 정렬
+function orientHist(srcFn, angle){ const N=8, R=8; const hist=new Array(N).fill(0);
+  // 회전된 좌표에서 그래디언트(중심차분)
+  const ca=Math.cos(angle), sa=Math.sin(angle);
+  function samp(u,v){ const x=u*ca - v*sa, y=u*sa + v*ca; return srcFn(x,y); }
+  for(let v=-R;v<=R;v++)for(let u=-R;u<=R;u++){ if(Math.hypot(u,v)>R)continue;
+    const gx=samp(u+1,v)-samp(u-1,v), gy=samp(u,v+1)-samp(u,v-1); const m=Math.hypot(gx,gy); if(m<1e-4)continue;
+    let a=Math.atan2(gy,gx); if(a<0)a+=2*Math.PI; const bin=Math.floor(a/(2*Math.PI)*N)%N; hist[bin]+=m; }
+  // 정렬: 최대 빈을 0으로 회전
+  let pk=0; for(let i=1;i<N;i++)if(hist[i]>hist[pk])pk=i;
+  const aligned=hist.map((_,i)=>hist[(i+pk)%N]);
+  const s=aligned.reduce((a,b)=>a+b,0)||1; return aligned.map(v=>v/s); }
+// 방향 구조가 있는 합성 패치(코너/줄무늬 조합)
+function patchVal(x,y){ // 밝은 L자 코너
+  const inV = (x>-2 && y>-2 && (x<2 || y<2) && x<6 && y<6); return inV?0.85:0.15; }
+
+// ===== STEP 2: orientation fingerprint =====
+(function(){ let rot=0;
+  function radial(hist,cx,cy,R){ const N=hist.length; let s=''; const mx=Math.max(...hist)||1;
+    for(let i=0;i<N;i++){ const a=i/N*2*Math.PI - Math.PI/2; const len=10+hist[i]/mx*R; const x2=cx+Math.cos(a)*len,y2=cy+Math.sin(a)*len;
+      s+=`<line x1="${cx}" y1="${cy}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="var(--v)" stroke-width="6" stroke-linecap="round"/>`; }
+    return s; }
+  function render(){ const ang=rot*Math.PI/180;
+    // 패치 그림(회전 샘플)
+    const cs=9, R=9; let s=''; const ca=Math.cos(ang),sa=Math.sin(ang);
+    for(let j=-R;j<=R;j++)for(let i=-R;i<=R;i++){ const x=i*ca - j*sa, y=i*sa + j*ca; const v=patchVal(x,y);
+      s+=`<rect x="${(i+R)*cs}" y="${(j+R)*cs}" width="${cs}" height="${cs}" fill="${gray(v)}"/>`; }
+    document.getElementById('s2patch').innerHTML=`<svg viewBox="0 0 ${(2*R+1)*cs} ${(2*R+1)*cs}" width="100%">${s}</svg>`;
+    const hist=orientHist(patchVal, ang);
+    const W=220,H=220; document.getElementById('s2hist').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%"><circle cx="${W/2}" cy="${H/2}" r="12" fill="none" stroke="var(--line)"/>${radial(hist,W/2,H/2,80)}</svg>`;
+    // 0도 지문과 현재 정렬지문 유사도(코사인)
+    const h0=orientHist(patchVal,0); let dot=0,n1=0,n2=0; for(let i=0;i<8;i++){dot+=hist[i]*h0[i];n1+=hist[i]**2;n2+=h0[i]**2;}
+    const sim=dot/(Math.sqrt(n1*n2)||1);
+    document.getElementById('lab2').innerHTML=`회전 ${rot}° — 정렬된 지문과 원본(0°) 지문의 닮음 <b style="color:${sim>0.9?'var(--good)':'var(--hot)'}">${fmt(sim*100,0)}%</b>. 돌려도 정렬하면 거의 그대로(회전 불변).`; }
+  document.getElementById('rot2').addEventListener('input',e=>{rot=+e.target.value;render();}); render();
+})();
+
+// ===== STEP 3: three variants, similar fingerprints =====
+(function(){ const W=400,H=200;
+  const variants=[['원본',0,1],['회전 60°',60,1],['어둡게',0,0.6]];
+  function radial(hist,cx,cy,Rm){ const N=hist.length; let s=''; const mx=Math.max(...hist)||1; for(let i=0;i<N;i++){ const a=i/N*2*Math.PI-Math.PI/2; const len=6+hist[i]/mx*Rm; s+=`<line x1="${cx}" y1="${cy}" x2="${(cx+Math.cos(a)*len).toFixed(1)}" y2="${(cy+Math.sin(a)*len).toFixed(1)}" stroke="var(--v)" stroke-width="4" stroke-linecap="round"/>`; } return s; }
+  let inner=''; const h0=orientHist(patchVal,0);
+  variants.forEach((vr,i)=>{ const ox=40+i*130; const ang=vr[1]*Math.PI/180; const bright=vr[2];
+    const fn=(x,y)=>patchVal(x,y)*bright+(1-bright)*0.15;
+    const hist=orientHist(fn,ang);
+    // 패치 미니
+    const cs=4,R=8; for(let j=-R;j<=R;j++)for(let i2=-R;i2<=R;i2++){ const x=i2*Math.cos(ang)-j*Math.sin(ang),y=i2*Math.sin(ang)+j*Math.cos(ang); inner+=`<rect x="${ox-R*cs+(i2+R)*cs}" y="${28+(j+R)*cs}" width="${cs}" height="${cs}" fill="${gray(fn(x,y))}"/>`; }
+    inner+=`<g transform="translate(${ox},150)"><circle r="8" fill="none" stroke="var(--line)"/>${radial(hist,0,0,34)}</g>`;
+    inner+=`<text x="${ox}" y="20" fill="var(--muted)" font-size="11" font-family="monospace" text-anchor="middle">${vr[0]}</text>`;
+    let dot=0,n1=0,n2=0;for(let k=0;k<8;k++){dot+=hist[k]*h0[k];n1+=hist[k]**2;n2+=h0[k]**2;} const sim=dot/(Math.sqrt(n1*n2)||1);
+    inner+=`<text x="${ox}" y="195" fill="${sim>0.85?'var(--good)':'var(--hot)'}" font-size="10" font-family="monospace" text-anchor="middle">닮음 ${Math.round(sim*100)}%</text>`; });
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${inner}</svg>`;
+  document.getElementById('lab3').innerHTML=`회전·어둡게 변형해도 <b>방향 지문</b>은 원본과 닮아요 — 그래서 같은 점으로 매칭돼요.`;
+})();
+</script>
+</body>
+</html>

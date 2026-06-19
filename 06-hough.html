@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>06 · 허프 변환 — 컴퓨터비전, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:crosshair;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:14px;} @media(max-width:600px){.two{grid-template-columns:1fr;}}
+  .two .cap{font-family:'JetBrains Mono',monospace; font-size:11px; text-align:center; margin:0 0 4px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 2 · 무엇을 붙잡을까 · CH 06</div>
+    <h1>허프 변환: 점들의 투표</h1>
+    <p class="intro">엣지를 뽑으면 윤곽이 <b>흩어진 점들</b>로 남아요. 이 점들 사이에 숨은 <b>직선</b>을 어떻게 찾을까요? 허프 변환의 아이디어는 기발해요 — 각 점이 "<b>나를 지나는 직선이 될 수 있는 후보들</b>"에게 한 표씩 던지고, <b>표를 가장 많이 받은 직선</b>을 당선시켜요. 한 직선 위의 점들은 <b>같은 후보</b>에 몰표를 주거든요. 점→곡선, 직선→교점이라는 마법 같은 변환이죠.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 점 하나 = 곡선 하나</button>
+    <button data-s="1">01 · 한 직선이면 한 점에 몰표</button>
+    <button data-s="2">02 · 노이즈 속에서도</button>
+    <button data-s="3">03 · 원도, 그리고 한계</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — A Point Votes for Many Lines</span>
+    <h2>한 점을 지나는 직선은 무수히 많다</h2>
+    <p class="lead">왼쪽에서 <b>점 하나</b>를 끌어보세요. 그 점을 지나는 직선은 <b>방향마다 하나씩</b> 무수히 많죠. 이 후보 직선들을 (각도 θ, 원점거리 ρ)로 적으면, 오른쪽 <b>투표 공간</b>에서 <b>하나의 곡선</b>이 돼요. 즉 "이미지의 점 1개 = 투표공간의 곡선 1개"예요.</p>
+    <div class="two">
+      <div><p class="cap">이미지 (점을 끄세요)</p><div class="scene" id="s0img"></div></div>
+      <div><p class="cap">투표 공간 (θ, ρ)</p><div class="scene" id="s0h"></div></div>
+    </div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ 점이 직선을 향해 던지는 표 전체가 이 곡선이에요. 그럼 여러 점이 모이면?</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Collinear Points Agree</span>
+    <h2>한 직선 위 점들 → 곡선들이 한 점에서 만난다</h2>
+    <p class="lead"><b>이미지를 클릭</b>해 점을 추가하세요. 각 점은 투표공간에서 곡선 하나를 그려요. 점들이 <b>한 직선 위에 있으면</b>, 곡선들이 <b>딱 한 점에서 교차</b>해요 — 그 교점의 (θ, ρ)가 바로 그 직선이죠. 교점(가장 표 많은 칸)에 해당하는 직선을 <span style="color:var(--good)">초록</span>으로 그려줘요.</p>
+    <div class="ctl"><button class="btn" id="line1">📏 직선 위 점들</button> <button class="btn" id="rand1">🎲 흩뿌리기</button> <button class="btn" id="clr1">↺ 비우기</button></div>
+    <div class="two">
+      <div><p class="cap">이미지 (클릭해 점 추가)</p><div class="scene" id="s1img"></div></div>
+      <div><p class="cap">투표 공간 (곡선 교차)</p><div class="scene" id="s1h"></div></div>
+    </div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 교점에 표가 쌓여요(몰표). 그 칸을 고르면 = 가장 그럴듯한 직선을 고른 것.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Even Amid Noise</span>
+    <h2>흩어진 잡음 속에서도 직선만 골라낸다</h2>
+    <p class="lead">실제 엣지엔 <b>직선 위 점들 + 무관한 잡음 점들</b>이 섞여요. 그래도 직선 위 점들은 <b>같은 칸에 몰표</b>를 주고, 잡음은 표가 흩어져요. <b>잡음</b>을 늘려도 <b>가장 표 많은 칸(피크)</b>은 직선을 가리켜요. 투표공간을 <b>열지도</b>로 보면 밝은 점이 당선된 직선이에요.</p>
+    <div class="ctl"><label style="font-size:13px;color:var(--muted)">잡음 점</label><input type="range" id="noise2" min="0" max="60" value="20"><label style="font-size:13px;color:var(--muted)">찾을 직선 수</label><input type="range" id="nl2" min="1" max="3" value="2"></div>
+    <div class="two">
+      <div><p class="cap">엣지 점 (직선 + 잡음)</p><div class="scene" id="s2img"></div></div>
+      <div><p class="cap">투표 열지도 (피크=당선)</p><div class="scene" id="s2h"></div></div>
+    </div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ 투표는 "다수의 동의"로 잡음에 강해요. 비슷한 발상의 사촌이 다음다음 장의 <b>RANSAC</b>이에요.</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — Circles Too, and Limits</span>
+    <h2>원도 투표로 — 다만 차원이 커진다</h2>
+    <p class="lead">같은 발상으로 <b>원</b>도 찾아요 — 다만 원은 (중심x, 중심y, 반지름) <b>세 가지</b>라 투표공간이 3차원이 돼요. 모양이 복잡해질수록 투표공간 차원이 커져 무거워지죠(허프의 한계). 그래서 <b>몇 개의 점만으로 후보를 세우는</b> 더 가벼운 방법이 필요해져요 — 그게 RANSAC.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 먼저 두 사진의 같은 점을 잇고(매칭), 그 짝에서 변환을 추정해요. 다음 → <a href="07-homography.html" style="color:var(--q);font-weight:700">CH 07 · 매칭과 호모그래피</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 허프 투표 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '06 · 허프');
+VZ.setupStepper();
+const CV=VZ.CV, fmt=VZ.fmt, clamp=VZ.clamp;
+const IW=160, IH=140; // 이미지 좌표(중심 원점 기준 ρ)
+const RHOMAX=Math.ceil(Math.hypot(IW,IH)/2)+2;
+// 투표공간 그리기 좌표: θ 0..π(가로), ρ -RHOMAX..RHOMAX(세로)
+function houghBox(W,H){ return {W,H, tx:t=>10+t/Math.PI*(W-20), ry:r=>H/2 - r/RHOMAX*(H/2-10)}; }
+// 점(중심기준) → 곡선 ρ=x cosθ + y sinθ
+function sinusoid(hb,p){ let d=''; for(let k=0;k<=60;k++){ const t=k/60*Math.PI; const r=p[0]*Math.cos(t)+p[1]*Math.sin(t); d+=(k?'L':'M')+hb.tx(t).toFixed(1)+' '+hb.ry(r).toFixed(1)+' '; } return d; }
+function imgWrap(W,H,inner){ return `<svg viewBox="0 0 ${W} ${H}" width="100%">${inner}</svg>`; }
+// 이미지 좌표(좌상단 0,0) ↔ 중심기준
+const toC=p=>[p[0]-IW/2, p[1]-IH/2];
+
+// ===== STEP 0: one point = one curve =====
+(function(){ let P=[100,50];
+  function render(){ // 이미지
+    let a=`<circle cx="${P[0]}" cy="${P[1]}" r="6" fill="var(--hot)"/>`;
+    // 그 점을 지나는 후보 직선 몇 개
+    for(let k=0;k<6;k++){ const t=k/6*Math.PI; const c=toC(P); const r=c[0]*Math.cos(t)+c[1]*Math.sin(t);
+      // 직선: x cosθ + y sinθ = r (중심기준) → 두 끝점
+      const dx=-Math.sin(t), dy=Math.cos(t); const x0=IW/2+r*Math.cos(t), y0=IH/2+r*Math.sin(t);
+      a+=`<line x1="${x0-dx*200}" y1="${y0-dy*200}" x2="${x0+dx*200}" y2="${y0+dy*200}" stroke="var(--q)" stroke-width="1" opacity=".35"/>`; }
+    a+=`<circle cx="${P[0]}" cy="${P[1]}" r="6" fill="var(--hot)" stroke="#fff" stroke-width="1.5"/>`;
+    document.getElementById('s0img').innerHTML=imgWrap(IW,IH,a);
+    const hb=houghBox(IW,IH); let h=`<line x1="10" y1="${hb.ry(0)}" x2="${IW-10}" y2="${hb.ry(0)}" stroke="var(--line)"/>`;
+    h+=`<path d="${sinusoid(hb,toC(P))}" fill="none" stroke="var(--hot)" stroke-width="2"/>`;
+    h+=`<text x="12" y="${IH-6}" fill="var(--muted)" font-size="10" font-family="monospace">θ →</text><text x="12" y="14" fill="var(--muted)" font-size="10" font-family="monospace">ρ ↑</text>`;
+    document.getElementById('s0h').innerHTML=imgWrap(IW,IH,h);
+    document.getElementById('lab0').innerHTML=`점 (${P[0]|0}, ${P[1]|0})을 지나는 모든 직선(왼쪽 옅은 선)이 오른쪽 <b style="color:var(--hot)">곡선 하나</b>로 모여요.`; }
+  const el=document.getElementById('s0img'); let drag=false;
+  function set(e){ const sv=el.querySelector('svg'); if(!sv)return; const r=sv.getBoundingClientRect(); P=[clamp((e.clientX-r.left)/r.width*IW,10,IW-10),clamp((e.clientY-r.top)/r.height*IH,10,IH-10)]; render(); }
+  el.addEventListener('pointerdown',e=>{drag=true;set(e);}); el.addEventListener('pointermove',e=>{if(drag)set(e);});
+  const up=()=>drag=false; el.addEventListener('pointerup',up); el.addEventListener('pointerleave',up); render();
+})();
+
+// ===== STEP 1: collinear → intersection =====
+(function(){ let pts=[];
+  function detect(){ if(pts.length<2)return null; const H=CV.hough(pts.map(toC),90,RHOMAX); return CV.houghPeak(H); }
+  function render(){ let a=''; pts.forEach(p=>a+=`<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="var(--hot)"/>`);
+    const pk=detect();
+    if(pk){ const t=pk.theta,r=pk.rho; const dx=-Math.sin(t),dy=Math.cos(t); const x0=IW/2+r*Math.cos(t),y0=IH/2+r*Math.sin(t);
+      a+=`<line x1="${x0-dx*200}" y1="${y0-dy*200}" x2="${x0+dx*200}" y2="${y0+dy*200}" stroke="var(--good)" stroke-width="2.5"/>`; }
+    document.getElementById('s1img').innerHTML=imgWrap(IW,IH,a);
+    const hb=houghBox(IW,IH); let h=`<line x1="10" y1="${hb.ry(0)}" x2="${IW-10}" y2="${hb.ry(0)}" stroke="var(--line)"/>`;
+    pts.forEach(p=>h+=`<path d="${sinusoid(hb,toC(p))}" fill="none" stroke="var(--q)" stroke-width="1.3" opacity=".7"/>`);
+    if(pk){ h+=`<circle cx="${hb.tx(pk.theta)}" cy="${hb.ry(pk.rho)}" r="5" fill="none" stroke="var(--good)" stroke-width="2.5"/>`; }
+    document.getElementById('s1h').innerHTML=imgWrap(IW,IH,h);
+    document.getElementById('lab1').innerHTML= pts.length<2?'점을 2개 이상 찍어보세요.':`점 ${pts.length}개 · 최다 득표 ${pk.votes}표 → ${pk.votes>=pts.length-0.5?'<b style="color:var(--good)">모두 한 직선!</b> 곡선들이 한 점에서 교차.':'<b>일부만</b> 한 직선 위(교점에 부분 몰표).'}`; }
+  const el=document.getElementById('s1img');
+  el.addEventListener('pointerdown',e=>{ const sv=el.querySelector('svg'); const r=sv.getBoundingClientRect(); pts.push([clamp((e.clientX-r.left)/r.width*IW,6,IW-6),clamp((e.clientY-r.top)/r.height*IH,6,IH-6)]); render(); });
+  document.getElementById('line1').onclick=()=>{ pts=[]; for(let i=0;i<7;i++)pts.push([24+i*18, 40+i*12]); render(); };
+  document.getElementById('rand1').onclick=()=>{ pts=[]; let s=7; const rng=()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;}; for(let i=0;i<7;i++)pts.push([14+rng()*(IW-28),14+rng()*(IH-28)]); render(); };
+  document.getElementById('clr1').onclick=()=>{ pts=[]; render(); };
+  document.getElementById('line1').onclick();
+})();
+
+// ===== STEP 2: voting amid noise + heatmap =====
+(function(){ let noise=20, nl=2;
+  function build(){ let s=12345; const rng=()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;}; let pts=[];
+    const lines=[[0.4,30],[ -0.6,-20],[1.2,10]];
+    for(let L=0;L<nl;L++){ const [m,b]=lines[L]; for(let i=0;i<10;i++){ const x=14+i*((IW-28)/9); const y=IH/2 + m*(x-IW/2)+b + (rng()-0.5)*4; if(y>6&&y<IH-6)pts.push([x,y]); } }
+    for(let i=0;i<noise;i++) pts.push([14+rng()*(IW-28),14+rng()*(IH-28)]);
+    return pts; }
+  function render(){ const pts=build(); const H=CV.hough(pts.map(toC),90,RHOMAX);
+    // 이미지 점 + 검출된 nl개 직선(피크 nl개, 간단: 상위 비최대)
+    let a=''; pts.forEach(p=>a+=`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--muted)"/>`);
+    // 상위 nl 피크 찾기(억제)
+    const acc=H.acc.slice(); let peaks=[];
+    for(let n=0;n<nl;n++){ let bi=0,bv=-1; for(let i=0;i<acc.length;i++)if(acc[i]>bv){bv=acc[i];bi=i;} if(bv<=0)break;
+      const t=Math.floor(bi/H.rhoBins), rb=bi%H.rhoBins; peaks.push({theta:H.thetas[t],rho:rb-H.rhoMax,votes:bv});
+      // 억제: 주변 칸 0
+      for(let dt=-4;dt<=4;dt++)for(let dr=-6;dr<=6;dr++){ const tt=t+dt,rr=rb+dr; if(tt>=0&&tt<H.nTheta&&rr>=0&&rr<H.rhoBins)acc[tt*H.rhoBins+rr]=0; } }
+    peaks.forEach((pk,i)=>{ const t=pk.theta,r=pk.rho; const dx=-Math.sin(t),dy=Math.cos(t); const x0=IW/2+r*Math.cos(t),y0=IH/2+r*Math.sin(t);
+      const col=['var(--good)','var(--hot)','var(--v)'][i]; a+=`<line x1="${x0-dx*200}" y1="${y0-dy*200}" x2="${x0+dx*200}" y2="${y0+dy*200}" stroke="${col}" stroke-width="2.5"/>`; });
+    document.getElementById('s2img').innerHTML=imgWrap(IW,IH,a);
+    // 열지도
+    const mx=Math.max(...H.acc)||1; const cw=IW/H.nTheta, ch=IH/H.rhoBins; let h='';
+    for(let t=0;t<H.nTheta;t++)for(let rb=0;rb<H.rhoBins;rb++){ const v=H.acc[t*H.rhoBins+rb]/mx; if(v<0.05)continue; const c=CV.grayCSS? '' : ''; const col=`rgb(${40+215*v|0},${90+100*(1-Math.abs(v-0.5)*2)|0},${230*(1-v)|0})`;
+      h+=`<rect x="${t*cw}" y="${rb*ch}" width="${cw+0.5}" height="${ch+0.5}" fill="${col}"/>`; }
+    peaks.forEach((pk,i)=>{ const ti=Math.round(pk.theta/Math.PI*H.nTheta), ri=pk.rho+H.rhoMax; h+=`<circle cx="${ti*cw}" cy="${ri*ch}" r="5" fill="none" stroke="#fff" stroke-width="2"/>`; });
+    document.getElementById('s2h').innerHTML=imgWrap(IW,IH,h);
+    document.getElementById('lab2').innerHTML=`잡음 ${noise}개 섞여도 직선 ${nl}개의 <b style="color:var(--good)">피크(밝은 점)</b>가 또렷해요 — 최다 득표 ${peaks[0]?peaks[0].votes:0}표.`; }
+  document.getElementById('noise2').addEventListener('input',e=>{noise=+e.target.value;render();});
+  document.getElementById('nl2').addEventListener('input',e=>{nl=+e.target.value;render();}); render();
+})();
+
+// ===== STEP 3: circle voting concept =====
+(function(){ const W=380,H=180;
+  // 원 위 점들 + 각 점이 "중심 후보"에 투표(반지름 고정 가정) → 중심에 몰표
+  const cx=90,cy=90,R=55; let pts=[]; let s=3; const rng=()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;};
+  for(let i=0;i<9;i++){ const a=i/9*2*Math.PI; pts.push([cx+Math.cos(a)*R, cy+Math.sin(a)*R]); }
+  let inner=''; pts.forEach(p=>inner+=`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--hot)"/>`);
+  // 각 점에서 반지름 R 원(중심 후보들) — 모두 진짜 중심을 지남
+  pts.forEach(p=>inner+=`<circle cx="${p[0]}" cy="${p[1]}" r="${R}" fill="none" stroke="var(--q)" stroke-width="1" opacity=".35"/>`);
+  inner+=`<circle cx="${cx}" cy="${cy}" r="5" fill="var(--good)"/><text x="${cx}" y="${cy-10}" fill="var(--good)" font-size="10" font-family="monospace" text-anchor="middle">몰표=중심</text>`;
+  // 오른쪽: 차원 안내
+  inner+=`<text x="240" y="50" fill="var(--ink)" font-size="13" font-family="monospace">직선: 2개 값 (θ,ρ)</text>`;
+  inner+=`<text x="240" y="80" fill="var(--ink)" font-size="13" font-family="monospace">원: 3개 값 (x,y,r)</text>`;
+  inner+=`<text x="240" y="110" fill="var(--hot)" font-size="13" font-family="monospace">→ 투표공간 ↑ 무거워짐</text>`;
+  inner+=`<text x="240" y="140" fill="var(--muted)" font-size="11.5" font-family="monospace">복잡한 모양엔 RANSAC</text>`;
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${inner}</svg>`;
+  document.getElementById('lab3').innerHTML=`반지름 R을 안다고 하면, 원 위 점들이 그린 원(후보 중심들)이 <b style="color:var(--good)">진짜 중심에서 몰표</b>로 만나요. 다만 (x,y,r) 3차원이라 직선보다 무거워요.`;
+})();
+</script>
+</body>
+</html>

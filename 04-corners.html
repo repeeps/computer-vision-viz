@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>04 · 코너 — 컴퓨터비전, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:crosshair;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:14px;} @media(max-width:600px){.two{grid-template-columns:1fr;}}
+  .two .cap{font-family:'JetBrains Mono',monospace; font-size:11px; text-align:center; margin:0 0 4px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 2 · 무엇을 붙잡을까 · CH 04</div>
+    <h1>코너: 변하지 않는 닻</h1>
+    <p class="intro">두 사진에서 "같은 곳"을 잇거나, 시간이 지나도 한 점을 계속 추적하려면 — <b>다시 봐도 콕 집히는 지점</b>이 필요해요. 평평한 면은 어디가 어딘지 모르고, 엣지(선)는 따라 미끄러지면 똑같아 보여 헷갈리죠. 오직 <b>코너</b> — <b>어느 방향으로 살짝 움직여도 보이는 모습이 확 바뀌는 곳</b> — 만이 정확히 짚혀요. 그래서 코너가 매칭·추적의 <b>닻</b>이 됩니다. 이걸 자동으로 찾는 게 <b>Harris 코너 검출</b>이에요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 평면·엣지·코너</button>
+    <button data-s="1">01 · 두 방향 다 변하나?</button>
+    <button data-s="2">02 · Harris가 자동으로</button>
+    <button data-s="3">03 · 매칭의 닻</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — Flat, Edge, Corner</span>
+    <h2>창을 살짝 흔들어 본다</h2>
+    <p class="lead">이미지 위에서 작은 <b>창</b>을 잡고(드래그), 그 창을 <b>여러 방향으로 살짝 밀었을 때 그림이 얼마나 달라지나</b>를 오른쪽 <b>방향별 변화 꽃</b>으로 봐요. <span style="color:var(--muted)">평면</span>=어디로 밀어도 그대로(작은 꽃), <span style="color:var(--q)">엣지</span>=한 방향만 변함(찌그러진 꽃), <span style="color:var(--hot)">코너</span>=모든 방향 변함(큰 꽃).</p>
+    <div class="two">
+      <div><p class="cap">이미지 (창을 끄세요)</p><div class="scene" id="s0img"></div></div>
+      <div><p class="cap">방향별 변화량(SSD)</p><div class="scene" id="s0pol"></div></div>
+    </div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ "모든 방향으로 변하면 코너". 이 한 문장이 Harris의 전부예요.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Both Directions?</span>
+    <h2>변화를 타원으로: 두 축이 다 길면 코너</h2>
+    <p class="lead">방향별 변화량은 <b>타원</b>으로 요약돼요. 타원이 <b>한 방향으로만 길쭉</b>하면(엣지) 그 긴 축을 따라선 안 변하니 미끄러져요. <b>두 축이 다 충분히 길면</b>(통통한 타원) 어느 쪽으로도 변하는 <b>코너</b>예요. 창을 옮기며 타원 모양과 <b>두 축 길이(λ1, λ2)</b>를 보세요.</p>
+    <div class="two">
+      <div><p class="cap">이미지 (창을 끄세요)</p><div class="scene" id="s1img"></div></div>
+      <div><p class="cap">변화 타원 + 두 축</p><div class="scene" id="s1ell"></div></div>
+    </div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 두 축 길이가 구조텐서의 <b>고유값</b>이에요. 둘 다 크면 코너 — 이름은 몰라도 "통통한 타원"으로 충분.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Harris Finds Them All</span>
+    <h2>Harris 점수로 코너를 자동 검출</h2>
+    <p class="lead">"두 축이 다 큰가"를 한 숫자로 만든 게 <b>Harris 점수 R</b>이에요. 이미지 전체에서 R이 높은 곳이 코너죠. <b>민감도</b>를 조절하면 검출되는 코너 수가 변해요. 체커보드·도형에서 <b>모서리마다 점이 찍히는</b> 걸 보세요 — 엣지(변)나 평면엔 안 찍혀요.</p>
+    <div class="ctl"><label>검출 민감도(임계값)</label><input type="range" id="th2" min="5" max="90" value="40"></div>
+    <div class="scene" id="s2"></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ 코너는 조명이 변해도, 살짝 회전해도 대체로 그 자리 — 그래서 "변하지 않는 닻".</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — Anchors for Matching</span>
+    <h2>이 점들이 두 사진을 잇는다</h2>
+    <p class="lead">검출된 코너들은 두 사진에서 <b>"같은 점"을 다시 찾을 닻</b>이에요. 같은 장면을 다른 위치에서 찍으면, 코너들은 <b>옮겨졌어도 여전히 코너</b>라 짝지을 수 있죠(매칭, 7장). 다만 — 사진이 <b>확대/축소</b>되면 작은 창으로 본 코너가 깨질 수 있어요. 그래서 <b>여러 크기로 보는</b> 다음 장이 필요해요.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 크기가 변해도 알아보려면? 여러 배율로 보고 "지문"을 만들어요. 다음 → <a href="05-sift.html" style="color:var(--q);font-weight:700">CH 05 · SIFT: 크기가 변해도 알아보는 지문</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 코너·구조텐서 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '04 · 코너');
+VZ.setupStepper();
+const CV=VZ.CV, fmt=VZ.fmt, clamp=VZ.clamp;
+function imgSVG(g, cs, extra){ const W=g.w*cs,H=g.h*cs; let s='';
+  for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++){ const c=Math.round(clamp(g.d[y*g.w+x],0,1)*255); s+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="rgb(${c},${c},${c})"/>`; }
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}${extra||''}</svg>`; }
+// 합성: 밝은 사각(코너 4개) + 비스듬한 띠(엣지)
+function scene(w,h){ return CV.makeImg(w,h,(x,y)=>{ let v=0.18; if(x>w*0.2&&x<w*0.55&&y>h*0.2&&y<h*0.6)v=0.85; if(Math.abs((x)-(y)+4)<2.0)v=Math.max(v,0.7); return v; }); }
+// 창 SSD: 중심(cx,cy) 창(win) 을 (dx,dy) 이동했을 때 제곱차합
+function ssd(g,cx,cy,dx,dy,win){ let s=0; for(let j=-win;j<=win;j++)for(let i=-win;i<=win;i++){ const a=CV.imAt(g,cx+i,cy+j), b=CV.imSample(g,cx+i+dx,cy+j+dy); s+=(a-b)*(a-b); } return s; }
+
+// ===== STEP 0: directional change flower =====
+(function(){ const g=scene(22,22); let cx=11,cy=11; const win=2, shift=2;
+  function render(){ const cs=12; const box=`<rect x="${(cx-win)*cs}" y="${(cy-win)*cs}" width="${(2*win+1)*cs}" height="${(2*win+1)*cs}" fill="rgba(251,191,36,.2)" stroke="var(--hot)" stroke-width="2"/>`;
+    document.getElementById('s0img').innerHTML=imgSVG(g,cs,box);
+    // 방향별 SSD 꽃
+    const N=36; const W=240,H=240,Cx=W/2,Cy=H/2; let vals=[];
+    for(let k=0;k<N;k++){ const a=k/N*2*Math.PI; vals.push(ssd(g,cx,cy,Math.cos(a)*shift,Math.sin(a)*shift,win)); }
+    const mx=Math.max(...vals,1e-6); let d='';
+    for(let k=0;k<=N;k++){ const a=(k%N)/N*2*Math.PI; const r=20+ (vals[k%N]/mx)*90; const x=Cx+Math.cos(a)*r, y=Cy+Math.sin(a)*r; d+=(k?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)+' '; }
+    let pol=`<circle cx="${Cx}" cy="${Cy}" r="20" fill="none" stroke="var(--line)" stroke-dasharray="2 3"/>`;
+    pol+=`<path d="${d}Z" fill="rgba(123,156,255,.25)" stroke="var(--q)" stroke-width="2"/>`;
+    pol+=`<circle cx="${Cx}" cy="${Cy}" r="3" fill="var(--hot)"/>`;
+    document.getElementById('s0pol').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${pol}</svg>`;
+    // 분류: 최소/최대 SSD 비율
+    const mn=Math.min(...vals); const ratio=mn/mx;
+    const kind = mx<0.05? '평면(어디로 밀어도 그대로)' : ratio<0.18? '엣지(한 방향만 변함 — 미끄러짐)' : '코너(모든 방향 변함 — 콕 집힘!)';
+    const col = mx<0.05?'var(--muted)':ratio<0.18?'var(--q)':'var(--hot)';
+    document.getElementById('lab0').innerHTML=`이 창은 <b style="color:${col}">${kind}</b> · 최대변화 ${fmt(mx,2)} / 최소변화 ${fmt(mn,2)}`; }
+  const el=document.getElementById('s0img'); let drag=false;
+  function set(e){ const sv=el.querySelector('svg'); if(!sv)return; const r=sv.getBoundingClientRect(); cx=clamp(Math.round((e.clientX-r.left)/r.width*g.w),2,g.w-3); cy=clamp(Math.round((e.clientY-r.top)/r.height*g.h),2,g.h-3); render(); }
+  el.addEventListener('pointerdown',e=>{drag=true;set(e);}); el.addEventListener('pointermove',e=>{if(drag)set(e);});
+  const up=()=>drag=false; el.addEventListener('pointerup',up); el.addEventListener('pointerleave',up); render();
+})();
+
+// ===== STEP 1: structure tensor ellipse + eigenvalues =====
+(function(){ const g=scene(22,22); let cx=11,cy=11; const win=2;
+  function render(){ const cs=12; const box=`<rect x="${(cx-win)*cs}" y="${(cy-win)*cs}" width="${(2*win+1)*cs}" height="${(2*win+1)*cs}" fill="none" stroke="var(--hot)" stroke-width="2"/>`;
+    document.getElementById('s1img').innerHTML=imgSVG(g,cs,box);
+    const [a,b,c]=CV.structTensor(g,cx,cy,win); const [l1,l2]=CV.eig2(a,b,c);
+    // 타원: 변화가 큰 방향으로 길게 → 반지름 ∝ √λ. 고유벡터 각도
+    const theta=0.5*Math.atan2(2*b,a-c); const W=240,H=240,Cx=W/2,Cy=H/2;
+    const sc=70/Math.sqrt(Math.max(l1,1e-6)); const ra=Math.sqrt(Math.max(l1,1e-6))*sc, rb=Math.sqrt(Math.max(l2,1e-6))*sc;
+    let s=`<g transform="translate(${Cx},${Cy}) rotate(${theta*180/Math.PI})">`;
+    s+=`<ellipse rx="${Math.max(3,ra).toFixed(1)}" ry="${Math.max(3,rb).toFixed(1)}" fill="rgba(167,139,250,.22)" stroke="var(--v)" stroke-width="2"/>`;
+    s+=`<line x1="${-ra}" y1="0" x2="${ra}" y2="0" stroke="var(--hot)" stroke-width="1.5"/><line x1="0" y1="${-rb}" x2="0" y2="${rb}" stroke="var(--good)" stroke-width="1.5"/></g>`;
+    document.getElementById('s1ell').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+    const small=Math.min(l1,l2), big=Math.max(l1,l2);
+    const kind= big<0.5?'평면(타원이 작음)': small<big*0.15?'엣지(한 축만 김)':'코너(두 축 다 김)';
+    const col= big<0.5?'var(--muted)':small<big*0.15?'var(--q)':'var(--hot)';
+    document.getElementById('lab1').innerHTML=`두 축 길이 λ = <b>${fmt(big,1)}</b>, <b>${fmt(small,1)}</b> → <b style="color:${col}">${kind}</b>`; }
+  const el=document.getElementById('s1img'); let drag=false;
+  function set(e){ const sv=el.querySelector('svg'); if(!sv)return; const r=sv.getBoundingClientRect(); cx=clamp(Math.round((e.clientX-r.left)/r.width*g.w),2,g.w-3); cy=clamp(Math.round((e.clientY-r.top)/r.height*g.h),2,g.h-3); render(); }
+  el.addEventListener('pointerdown',e=>{drag=true;set(e);}); el.addEventListener('pointermove',e=>{if(drag)set(e);});
+  const up=()=>drag=false; el.addEventListener('pointerup',up); el.addEventListener('pointerleave',up); render();
+})();
+
+// ===== STEP 2: Harris detection =====
+(function(){ const g=CV.imChecker(28,22,5); let th=40;
+  // 체커 모서리 + 추가 도형
+  for(let i=0;i<g.d.length;i++){} // 체커 그대로
+  const R=CV.harris(g,0.05,1); const mx=Math.max(...R.d)||1;
+  function render(){ const cs=11; let extra='';
+    const t=(th/100)*mx; let corners=[];
+    // 비최대억제(간단): 3x3 지역최대 + 임계
+    for(let y=1;y<g.h-1;y++)for(let x=1;x<g.w-1;x++){ const v=R.d[y*g.w+x]; if(v<t)continue; let isMax=true;
+      for(let j=-1;j<=1&&isMax;j++)for(let i=-1;i<=1;i++){ if(R.d[(y+j)*g.w+(x+i)]>v){isMax=false;break;} } if(isMax) corners.push([x,y]); }
+    corners.forEach(([x,y])=>extra+=`<circle cx="${x*cs+cs/2}" cy="${y*cs+cs/2}" r="${cs*0.42}" fill="none" stroke="var(--hot)" stroke-width="2"/>`);
+    document.getElementById('s2').innerHTML=imgSVG(g,cs,extra);
+    document.getElementById('lab2').innerHTML=`검출된 코너 <b style="color:var(--hot)">${corners.length}</b>개 — 체커의 <b>모서리</b>마다. 변(엣지)이나 칸 안(평면)엔 안 찍혀요. 민감도↓ 더 많이, ↑ 확실한 것만.`; }
+  document.getElementById('th2').addEventListener('input',e=>{th=+e.target.value;render();}); render();
+})();
+
+// ===== STEP 3: two views, corners persist =====
+(function(){ const W=380,H=180;
+  function box(ox,oy,shift,tag){ const cs=9, gw=16, gh=14; let s=`<g transform="translate(${ox},${oy})">`;
+    const g=CV.makeImg(gw,gh,(x,y)=>{ let v=0.18; const sx=x-shift; if(sx>3&&sx<10&&y>3&&y<10)v=0.85; return v; });
+    for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){ const c=Math.round(g.d[y*gw+x]*255); s+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="rgb(${c},${c},${c})"/>`; }
+    // 사각 코너 4개 표시
+    const cs2=cs; const corners=[[4,4],[9,4],[4,9],[9,9]].map(([x,y])=>[(x+ (0))*cs2,(y)*cs2]);
+    return {s, g, gw, gh, cs, shift, ox, oy}; }
+  const A=box(20,18,0), B=box(210,18,3);
+  function cornerPts(b){ return [[4,4],[9,4],[4,9],[9,9]].map(([x,y])=>[(x+b.shift)*b.cs+b.ox, (y)*b.cs+b.oy]); }
+  let inner=A.s+'</g>'+B.s+'</g>';
+  const ca=cornerPts(A), cb=cornerPts(B);
+  ['var(--hot)','var(--good)','var(--v)','var(--pink)'].forEach((col,i)=>{ inner+=`<circle cx="${ca[i][0]}" cy="${ca[i][1]}" r="5" fill="none" stroke="${col}" stroke-width="2"/><circle cx="${cb[i][0]}" cy="${cb[i][1]}" r="5" fill="none" stroke="${col}" stroke-width="2"/><line x1="${ca[i][0]}" y1="${ca[i][1]}" x2="${cb[i][0]}" y2="${cb[i][1]}" stroke="${col}" stroke-width="1" opacity=".5" stroke-dasharray="3 3"/>`; });
+  inner+=`<text x="${20+72}" y="14" fill="var(--muted)" font-size="11" font-family="monospace" text-anchor="middle">사진 A</text><text x="${210+72}" y="14" fill="var(--muted)" font-size="11" font-family="monospace" text-anchor="middle">사진 B(옮겨짐)</text>`;
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${inner}</svg>`;
+  document.getElementById('lab3').innerHTML=`같은 코너 4개가 두 사진에서 모두 코너로 잡혀 <b>색깔로 짝</b>지어져요. 옮겨졌어도 코너는 코너 — 그래서 매칭의 닻.`;
+})();
+</script>
+</body>
+</html>
