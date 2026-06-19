@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10 · 핀홀 카메라 — 컴퓨터비전, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  .ctl input[type=range]{min-width:130px;}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:14px;} @media(max-width:600px){.two{grid-template-columns:1fr;}}
+  .two .cap{font-family:'JetBrains Mono',monospace; font-size:11px; text-align:center; margin:0 0 4px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 4 · 3D를 되찾다 · CH 10</div>
+    <h1>핀홀 카메라: 3D가 납작해지는 곳</h1>
+    <p class="intro">이제 3D를 되찾으러 가요. 그 전에 — 애초에 3D가 <b>어떻게 2D로 찍히는지</b>의 규칙을 알아야 해요. 카메라는 <b>바늘구멍(핀홀)</b> 모형으로 설명돼요: 3D의 모든 점이 한 점(구멍)을 지나 <b>이미지 면</b>에 맺혀요. 핵심 공식은 닮은꼴 삼각형에서 나와요 — <b>화면 속 크기 = 초점거리 × 실제크기 ÷ 거리</b>. 즉 <b>멀수록 작게(1/거리)</b> 찍히고, 그 과정에서 <b>거리(깊이) 정보가 사라져요</b>. (카메라가 *어디서 보는지*는 변환 트랙에서, 여기선 *어떻게 납작해지는지*에 집중해요.)</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 멀수록 작게</button>
+    <button data-s="1">01 · 깊이가 사라진다</button>
+    <button data-s="2">02 · 초점거리 = 줌</button>
+    <button data-s="3">03 · 왜 캘리브레이션</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — Farther = Smaller</span>
+    <h2>화면 속 크기 = f × 실제크기 ÷ 거리</h2>
+    <p class="lead">옆에서 본 핀홀이에요. <span style="color:var(--good)">카메라</span> 앞 <b>이미지 면</b>에 물체가 맺혀요. <b>거리</b> 슬라이더로 물체를 멀리 보내면 — 닮은꼴 삼각형 때문에 <b>화면 속 크기가 1/거리로 줄어요</b>. 같은 물체라도 멀면 작게 찍히죠.</p>
+    <div class="ctl"><label>물체 거리 Z</label><input type="range" id="z0" min="3" max="18" value="6"><label>실제 크기 h</label><input type="range" id="h0" min="1" max="5" step="0.5" value="3"></div>
+    <div class="two">
+      <div><p class="cap">옆에서 본 광선</p><div class="scene" id="s0geo"></div></div>
+      <div><p class="cap">찍힌 사진</p><div class="scene" id="s0img"></div></div>
+    </div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ "멀수록 작게"는 원근감의 근원. 그런데 화면 크기만으론 <b>큰데 먼 것</b>인지 <b>작은데 가까운 것</b>인지 구분 못 해요.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Depth Vanishes</span>
+    <h2>크기와 거리가 함께 변하면 — 똑같이 찍힌다</h2>
+    <p class="lead"><b>작고 가까운 물체</b>와 <b>크고 먼 물체</b>가 <b>완전히 같은 사진</b>으로 찍힐 수 있어요. <b>거리</b>를 끌면서 <b>크기를 거리에 맞춰</b> 키워보면(자동), 광선이 같아 화면 속 크기가 <b>그대로</b>예요. 한 장으론 둘을 절대 구분 못 하죠 — 깊이가 사라진 거예요.</p>
+    <div class="ctl"><label>물체 거리 Z</label><input type="range" id="z1" min="4" max="18" value="6"></div>
+    <div class="two">
+      <div><p class="cap">옆에서 본 광선(크기∝거리)</p><div class="scene" id="s1geo"></div></div>
+      <div><p class="cap">찍힌 사진(항상 동일)</p><div class="scene" id="s1img"></div></div>
+    </div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 이게 PART 4의 출발점: <b>한 장이 버린 거리</b>를, 두 장(스테레오)이나 움직임으로 되찾아요.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Focal Length = Zoom</span>
+    <h2>초점거리 f가 화각(줌)을 정한다</h2>
+    <p class="lead"><b>초점거리 f</b>는 카메라가 얼마나 "당겨 보는지"를 정해요. f가 <b>크면</b> 화각이 <b>좁고(망원·줌인)</b> 물체가 크게, f가 <b>작으면</b> 화각이 <b>넓게(광각)</b> 찍혀요. 같은 물체를 두고 f를 바꿔 화각과 크기가 어떻게 변하는지 보세요. (렌즈는 가장자리를 휘게도 해요 — <b>왜곡</b>.)</p>
+    <div class="ctl"><label>초점거리 f</label><input type="range" id="f2" min="30" max="160" value="80"></div>
+    <div class="scene" id="s2"></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ f·주점 같은 카메라 내부 값을 묶은 게 <b>K(내부 행렬)</b>. 픽셀과 실제 각도를 잇는 환산표예요.</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — Why Calibration</span>
+    <h2>픽셀을 실제 단위로 — 캘리브레이션</h2>
+    <p class="lead">사진은 <b>픽셀</b> 단위지만, 3D를 복원하려면 <b>실제 각도·거리</b>로 바꿔야 해요. 그러려면 카메라의 <b>f·주점·왜곡</b>을 알아야 하죠 — 이 값들을 알아내는 절차가 <b>캘리브레이션</b>(보통 체커보드를 여러 각도로 찍어 구함). 한번 구해두면, <b>화면 속 픽셀 ↔ 카메라에서 뻗는 광선</b>을 정확히 환산할 수 있어요.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 이제 픽셀을 광선으로 바꿀 수 있어요. 두 카메라의 광선이 만나면? 깊이 복원! 다음 → <a href="11-stereo.html" style="color:var(--q);font-weight:700">CH 11 · 스테레오와 시차</a> <span style="color:var(--faint)">(카메라가 세상 어디에 놓였나(외부 자세)는 변환 트랙에서)</span></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 핀홀 투영 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '10 · 핀홀');
+VZ.setupStepper();
+const CV=VZ.CV, fmt=VZ.fmt, clamp=VZ.clamp;
+function wrap(W,H,inner,label){ return `<svg viewBox="0 0 ${W} ${H}" width="100%">${inner}${label?`<text x="8" y="15" fill="var(--faint)" font-size="11" font-family="monospace">${label}</text>`:''}</svg>`; }
+// 옆에서 본 핀홀: 카메라 C(왼쪽), 광축 +x, 이미지면 x=C+IMGF. 물체: x=C+Z*scale, 높이 h(데이터).
+const Cx=40, Cy=130, IMGF=60, ZSC=14; // Z 데이터→px
+
+// ===== STEP 0: farther=smaller =====
+(function(){ let Z=6, h=3; const W=320,H=260;
+  function geo(){ const ox=Cx, oy=Cy; const objx=ox+Z*ZSC; const half=h*9;
+    const top=[objx,oy-half], bot=[objx,oy+half];
+    // 이미지면 교점: 닮은꼴, x=ox+IMGF
+    const py=(p)=>oy + (IMGF/(objx-ox))*(p[1]-oy); const ity=py(top), iby=py(bot);
+    let s=`<line x1="${ox+IMGF}" y1="20" x2="${ox+IMGF}" y2="${H-20}" stroke="var(--q)" stroke-width="2"/><text x="${ox+IMGF+4}" y="32" fill="var(--q)" font-size="10" font-family="monospace">이미지면</text>`;
+    s+=`<line x1="${ox}" y1="${oy}" x2="${objx}" y2="${top[1]}" stroke="var(--hot)" stroke-width="1.2" opacity=".7"/>`;
+    s+=`<line x1="${ox}" y1="${oy}" x2="${objx}" y2="${bot[1]}" stroke="var(--hot)" stroke-width="1.2" opacity=".7"/>`;
+    s+=`<line x1="${objx}" y1="${top[1]}" x2="${objx}" y2="${bot[1]}" stroke="var(--good)" stroke-width="4"/>`;
+    s+=`<line x1="${ox+IMGF}" y1="${ity}" x2="${ox+IMGF}" y2="${iby}" stroke="var(--v)" stroke-width="4"/>`;
+    s+=`<circle cx="${ox}" cy="${oy}" r="6" fill="var(--good)"/><text x="${ox}" y="${oy+20}" fill="var(--good)" font-size="10" font-family="monospace" text-anchor="middle">카메라</text>`;
+    return {svg:wrap(W,H,s,'옆모습'), isz:Math.abs(iby-ity)}; }
+  function render(){ const g=geo();
+    document.getElementById('s0geo').innerHTML=g.svg;
+    // 찍힌 사진: 세로 막대 크기 isz
+    const PW=140,PH=260; const c=PH/2; let im=`<rect x="20" y="20" width="${PW-40}" height="${PH-40}" fill="var(--bg)" stroke="var(--q)" rx="4"/>`;
+    im+=`<rect x="${PW/2-8}" y="${c-g.isz/2}" width="16" height="${g.isz}" fill="var(--v)"/>`;
+    document.getElementById('s0img').innerHTML=wrap(PW,PH,im,'사진');
+    const proj=IMGF*h*9/(Z*ZSC)*2/9; // 대략 화면크기(데이터 단위 환산은 직관용)
+    document.getElementById('lab0').innerHTML=`거리 Z=${Z}, 실제크기 h=${fmt(h,1)} → 화면 속 크기 ∝ f·h/Z = <b style="color:var(--v)">${fmt(IMGF*h/(Z),1)}</b>(상대). 멀수록 작게(1/Z).`; }
+  document.getElementById('z0').addEventListener('input',e=>{Z=+e.target.value;render();});
+  document.getElementById('h0').addEventListener('input',e=>{h=+e.target.value;render();}); render();
+})();
+
+// ===== STEP 1: depth ambiguity (size ∝ Z keeps image same) =====
+(function(){ let Z=6; const W=320,H=260; const baseH=3, baseZ=6;
+  function render(){ const h=baseH*(Z/baseZ); // 크기를 거리에 비례 → 화면 동일
+    const ox=Cx,oy=Cy; const objx=ox+Z*ZSC; const half=h*9;
+    const py=(yy)=>oy+(IMGF/(objx-ox))*(yy-oy); const ity=py(oy-half),iby=py(oy+half);
+    let s=`<line x1="${ox+IMGF}" y1="20" x2="${ox+IMGF}" y2="${H-20}" stroke="var(--q)" stroke-width="2"/>`;
+    s+=`<line x1="${ox}" y1="${oy}" x2="${objx}" y2="${oy-half}" stroke="var(--hot)" stroke-width="1.2" opacity=".6"/><line x1="${ox}" y1="${oy}" x2="${objx}" y2="${oy+half}" stroke="var(--hot)" stroke-width="1.2" opacity=".6"/>`;
+    s+=`<line x1="${objx}" y1="${oy-half}" x2="${objx}" y2="${oy+half}" stroke="var(--good)" stroke-width="4"/>`;
+    s+=`<line x1="${ox+IMGF}" y1="${ity}" x2="${ox+IMGF}" y2="${iby}" stroke="var(--v)" stroke-width="4"/>`;
+    s+=`<circle cx="${ox}" cy="${oy}" r="6" fill="var(--good)"/>`;
+    document.getElementById('s1geo').innerHTML=wrap(W,H,s,'크기∝거리');
+    const PW=140,PH=260,c=PH/2,isz=Math.abs(iby-ity); let im=`<rect x="20" y="20" width="${PW-40}" height="${PH-40}" fill="var(--bg)" stroke="var(--q)" rx="4"/><rect x="${PW/2-8}" y="${c-isz/2}" width="16" height="${isz}" fill="var(--v)"/>`;
+    document.getElementById('s1img').innerHTML=wrap(PW,PH,im,'사진');
+    document.getElementById('lab1').innerHTML=`거리 ${Z} · 실제크기 ${fmt(h,1)}(거리에 비례 ↑) → 화면 속 크기 <b style="color:var(--v)">${fmt(IMGF*h/Z,1)}</b> <b>그대로</b>. 작고가까움 ≡ 크고멈 — 한 장으론 구분 불가.`; }
+  document.getElementById('z1').addEventListener('input',e=>{Z=+e.target.value;render();}); render();
+})();
+
+// ===== STEP 2: focal length / FOV =====
+(function(){ let f=80; const W=340,H=220;
+  function render(){ const ox=30,oy=H/2; const fov=2*Math.atan2(90, f); // 화각(반): 센서반폭90 가정
+    // 화각 부채꼴
+    const ang=Math.atan2(90,f); const L=300;
+    let s=`<line x1="${ox}" y1="${oy}" x2="${ox+Math.cos(ang)*L}" y2="${oy+Math.sin(ang)*L}" stroke="var(--q)" stroke-width="1.5" opacity=".6"/>`;
+    s+=`<line x1="${ox}" y1="${oy}" x2="${ox+Math.cos(-ang)*L}" y2="${oy+Math.sin(-ang)*L}" stroke="var(--q)" stroke-width="1.5" opacity=".6"/>`;
+    s+=`<path d="M${ox+40} ${oy} A 40 40 0 0 0 ${ox+Math.cos(ang)*40} ${oy+Math.sin(ang)*40}" fill="none" stroke="var(--hot)" stroke-width="1.5"/>`;
+    // 고정 물체(나무) at x=ox+180, 높이 60
+    const objx=ox+180, oh=60; s+=`<line x1="${objx}" y1="${oy-oh/2}" x2="${objx}" y2="${oy+oh/2}" stroke="var(--good)" stroke-width="4"/>`;
+    // 이미지면 x=ox+f, 투영 크기 = f*oh/180
+    const isz=f*oh/180; s+=`<line x1="${ox+f}" y1="20" x2="${ox+f}" y2="${H-20}" stroke="var(--q)" stroke-width="1.5" stroke-dasharray="3 3"/><line x1="${ox+f}" y1="${oy-isz/2}" x2="${ox+f}" y2="${oy+isz/2}" stroke="var(--v)" stroke-width="5"/>`;
+    s+=`<circle cx="${ox}" cy="${oy}" r="6" fill="var(--good)"/><text x="${ox+f}" y="18" fill="var(--v)" font-size="10" font-family="monospace" text-anchor="middle">f=${f}</text>`;
+    document.getElementById('s2').innerHTML=wrap(W,H,s,'화각 vs 초점거리');
+    document.getElementById('lab2').innerHTML=`초점거리 f=${f} → 화각 ${fmt(fov*180/Math.PI,0)}° · 화면 속 물체 크기 <b style="color:var(--v)">${fmt(isz,0)}</b>. f↑ 좁은 화각·크게(망원), f↓ 넓은 화각·작게(광각).`; }
+  document.getElementById('f2').addEventListener('input',e=>{f=+e.target.value;render();}); render();
+})();
+
+// ===== STEP 3: calibration (pixel ↔ ray) =====
+(function(){ const W=360,H=190;
+  let inner=`<text x="${W/2}" y="22" fill="var(--ink)" font-size="13" font-family="monospace" text-anchor="middle">픽셀 ↔ 광선 환산 (K 필요)</text>`;
+  // 왼쪽: 픽셀 격자
+  for(let y=0;y<5;y++)for(let x=0;x<5;x++) inner+=`<rect x="${30+x*16}" y="${50+y*16}" width="15" height="15" fill="rgba(123,156,255,.12)" stroke="var(--line)"/>`;
+  inner+=`<circle cx="${30+2*16+8}" cy="${50+2*16+8}" r="4" fill="var(--hot)"/><text x="70" y="150" fill="var(--muted)" font-size="10.5" font-family="monospace" text-anchor="middle">사진 속 픽셀</text>`;
+  inner+=`<text x="190" y="${H/2}" fill="var(--q)" font-size="20" text-anchor="middle">⇄</text><text x="190" y="${H/2+18}" fill="var(--faint)" font-size="10" font-family="monospace" text-anchor="middle">K·왜곡</text>`;
+  // 오른쪽: 카메라에서 뻗는 광선
+  const cx2=250,cy2=110; inner+=`<circle cx="${cx2}" cy="${cy2}" r="6" fill="var(--good)"/>`;
+  for(let k=-2;k<=2;k++){ const a=-Math.PI/2+k*0.22; inner+=`<line x1="${cx2}" y1="${cy2}" x2="${cx2+Math.cos(a)*90}" y2="${cy2+Math.sin(a)*90}" stroke="var(--q)" stroke-width="1" opacity=".4"/>`; }
+  const a0=-Math.PI/2+0*0.22; inner+=`<line x1="${cx2}" y1="${cy2}" x2="${cx2+Math.cos(a0-0.44)*90}" y2="${cy2+Math.sin(a0-0.44)*90}" stroke="var(--hot)" stroke-width="2"/>`;
+  inner+=`<text x="${cx2+40}" y="150" fill="var(--muted)" font-size="10.5" font-family="monospace" text-anchor="middle">3D 광선(각도)</text>`;
+  document.getElementById('s3').innerHTML=wrap(W,H,inner);
+  document.getElementById('lab3').innerHTML=`캘리브레이션으로 K(f·주점)와 왜곡을 알면, <b>한 픽셀이 어느 방향 광선인지</b> 정확히 알아요 — 3D 복원의 전제.`;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11 · 스테레오와 시차 — 컴퓨터비전, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  .ctl input[type=range]{min-width:130px;}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:14px;} @media(max-width:600px){.two{grid-template-columns:1fr;}}
+  .three{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;} @media(max-width:560px){.three{grid-template-columns:1fr;}}
+  .cap{font-family:'JetBrains Mono',monospace; font-size:11px; text-align:center; margin:0 0 4px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 4 · 3D를 되찾다 · CH 11</div>
+    <h1>스테레오와 시차: 깊이의 부활</h1>
+    <p class="intro">한 눈으론 잃은 깊이를, <b>두 눈</b>이 되살려요. 같은 점을 두 카메라(왼·오)가 보면, 사진 속 위치가 <b>조금 어긋나요</b> — 이 어긋남이 <b>시차(disparity)</b>예요. 손가락을 눈앞에 두고 한쪽 눈씩 감아보면 많이 움직이고, 멀리 두면 덜 움직이죠. 바로 <b>가까울수록 시차가 크다</b> — 정확히는 <b>깊이 = 초점거리 × 두 눈 간격 ÷ 시차</b>. 시차만 재면 거리가 나와요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 어긋남 = 시차</button>
+    <button data-s="1">01 · 짝을 찾아 시차 재기</button>
+    <button data-s="2">02 · 시차맵 = 깊이맵</button>
+    <button data-s="3">03 · 멀면 흐릿해진다</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — Disparity</span>
+    <h2>가까울수록 — 두 눈 사이에서 더 어긋난다</h2>
+    <p class="lead">위에서 본 두 카메라(<span style="color:var(--good)">눈1</span>·<span style="color:var(--hot)">눈2</span>)예요. <b>점을 끌어</b> 깊이를 바꿔보세요. 가까우면 두 눈의 사진 속 위치 차이(<b>시차</b>)가 <b>크고</b>, 멀면 두 광선이 나란해져 시차가 <b>0에 가까워져요</b>. 이 시차 하나로 거리를 계산해요.</p>
+    <div class="scene" id="s0"></div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ 깊이 = f·B / 시차. 시차가 클수록(가까울수록) 깊이가 작아요. 반비례!</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Block Matching</span>
+    <h2>오른 사진에서 같은 조각을 찾아 어긋남을 잰다</h2>
+    <p class="lead">시차를 재려면 "왼 사진의 이 조각이 오른 사진 어디에 있나"를 찾아야 해요. 왼쪽의 <b>작은 블록</b>을 오른쪽에서 <b>가로로 밀며</b> 가장 닮은 위치를 찾죠(차이가 최소인 곳). <b>블록 위치</b>를 옮기면 아래 <b>비용 곡선</b>의 골짜기가 시차를 가리켜요.</p>
+    <div class="ctl"><label>블록 위치 x</label><input type="range" id="bx1" min="14" max="40" value="26"></div>
+    <div class="two">
+      <div><p class="cap">왼/오 사진 (한 줄)</p><div class="scene" id="s1img"></div></div>
+      <div><p class="cap">밀어본 차이(비용) 곡선</p><div class="scene" id="s1cost"></div></div>
+    </div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 무늬가 또렷할수록 골짜기가 깊고 정확해요. 밋밋하면(평면) 어디든 비슷해 시차가 모호하죠(코너 얘기 복습).</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Disparity Map = Depth Map</span>
+    <h2>모든 픽셀의 시차 → 거리 지도</h2>
+    <p class="lead">모든 픽셀에서 시차를 재면 <b>시차맵</b>이 나와요. 시차를 거리로 바꾸면(반비례) <b>깊이맵</b>이죠 — <span style="color:rgb(40,90,230)">가까움(파랑)</span> ~ <span style="color:rgb(255,90,0)">멈(주황)</span>. 전경 물체가 배경보다 <b>더 많이 어긋나</b(시차 큼) 가깝게 떠올라요. (경계엔 노이즈가 좀 있어요 — 블록매칭의 한계.)</p>
+    <div class="three">
+      <div><p class="cap">왼 사진</p><div class="scene" id="s2L"></div></div>
+      <div><p class="cap">오른 사진</p><div class="scene" id="s2R"></div></div>
+      <div><p class="cap">복원한 깊이맵</p><div class="scene" id="s2D"></div></div>
+    </div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ 한 장이 버린 깊이가, 두 장의 어긋남으로 <b>지도</b>가 되어 돌아왔어요. 3D 복원!</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — Far = Fuzzy</span>
+    <h2>멀수록 시차가 작아 — 깊이 분해능이 뚝</h2>
+    <p class="lead">시차는 깊이에 <b>반비례</b>라, 멀면 시차가 1픽셀 미만으로 작아져요. 그러면 <b>1픽셀 오차가 큰 거리 오차</b>가 되죠 — 먼 곳일수록 깊이가 흐릿. <b>두 눈 간격(베이스라인)</b>을 넓히면 먼 곳도 좋아지지만, 너무 넓으면 겹치는 영역이 줄어요(트레이드오프). <b>거리</b>와 <b>베이스라인</b>을 조절해 보세요.</p>
+    <div class="ctl"><label>거리(깊이)</label><input type="range" id="z3" min="2" max="40" value="10"><label>베이스라인 B</label><input type="range" id="b3" min="2" max="14" value="6"></div>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 시차를 재려면 "오른 사진의 어디를 뒤질까"가 문제 — 사실 <b>한 줄만</b> 보면 돼요(에피폴라). 다음 → <a href="12-epipolar.html" style="color:var(--q);font-weight:700">CH 12 · 에피폴라와 삼각측량</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 시차·블록매칭 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '11 · 스테레오');
+VZ.setupStepper();
+const CV=VZ.CV, fmt=VZ.fmt, clamp=VZ.clamp;
+function wrap(W,H,inner,label){ return `<svg viewBox="0 0 ${W} ${H}" width="100%">${inner}${label?`<text x="8" y="14" fill="var(--faint)" font-size="11" font-family="monospace">${label}</text>`:''}</svg>`; }
+function gray(v){ const c=Math.round(clamp(v,0,1)*255); return `rgb(${c},${c},${c})`; }
+
+// ===== STEP 0: disparity geometry (top-down) =====
+(function(){ const W=320,H=240, YB=210, F=80, C1=[120,YB], C2=[200,YB], B=C2[0]-C1[0], IMGY=YB-F; let P=[160,110];
+  function uimg(cx,p){ return F*(p[0]-cx)/(YB-p[1]); }
+  function cross(cx,p){ const s=(IMGY-YB)/(p[1]-YB); return cx+s*(p[0]-cx); }
+  function render(){ let a=`<line x1="20" y1="${IMGY}" x2="${W-20}" y2="${IMGY}" stroke="var(--q)" stroke-width="2"/><text x="${W-20}" y="${IMGY-6}" fill="var(--q)" font-size="10" font-family="monospace" text-anchor="end">이미지면</text>`;
+    a+=`<line x1="${C1[0]}" y1="${C1[1]}" x2="${P[0]}" y2="${P[1]}" stroke="var(--good)" stroke-width="1.4" stroke-dasharray="4 3"/><line x1="${C2[0]}" y1="${C2[1]}" x2="${P[0]}" y2="${P[1]}" stroke="var(--hot)" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+    a+=`<circle cx="${C1[0]}" cy="${C1[1]}" r="6" fill="var(--good)"/><circle cx="${C2[0]}" cy="${C2[1]}" r="6" fill="var(--hot)"/><text x="${C1[0]}" y="${C1[1]+20}" fill="var(--good)" font-size="10" font-family="monospace" text-anchor="middle">눈1</text><text x="${C2[0]}" y="${C2[1]+20}" fill="var(--hot)" font-size="10" font-family="monospace" text-anchor="middle">눈2</text>`;
+    a+=`<circle cx="${cross(C1[0],P)}" cy="${IMGY}" r="3.5" fill="var(--good)"/><circle cx="${cross(C2[0],P)}" cy="${IMGY}" r="3.5" fill="var(--hot)"/>`;
+    a+=`<circle cx="${P[0]}" cy="${P[1]}" r="8" fill="var(--v)" stroke="#fff" stroke-width="1.5"/>`;
+    document.getElementById('s0').innerHTML=wrap(W,H,a,'위에서 본 두 눈');
+    const depth=YB-P[1]; const disp=Math.abs(uimg(C1[0],P)-uimg(C2[0],P));
+    document.getElementById('lab0').innerHTML=`시차 <b style="color:var(--v)">${fmt(disp,0)}px</b> · 깊이 = f·B/시차 = <b>${fmt(F*B/disp,0)}</b>. 가까이(아래로) 끌면 시차↑·깊이↓.`; }
+  const el=document.getElementById('s0'); let drag=false;
+  function set(e){ const sv=el.querySelector('svg'); const r=sv.getBoundingClientRect(); P=[clamp((e.clientX-r.left)/r.width*W,30,W-30),clamp((e.clientY-r.top)/r.height*H,28,IMGY-12)]; render(); }
+  el.addEventListener('pointerdown',e=>{drag=true;set(e);}); el.addEventListener('pointermove',e=>{if(drag)set(e);});
+  const up=()=>drag=false; el.addEventListener('pointerup',up); el.addEventListener('pointerleave',up); render();
+})();
+
+// 합성 스테레오 (공용)
+const SW=52,SH=38; let _s=7; function srng(){ _s=(_s*1103515245+12345)&0x7fffffff; return _s/0x7fffffff; }
+function makeStereo(){ _s=7; const tex=CV.makeImg(SW,SH,()=>0.25+0.6*srng());
+  function dispAt(x,y){ return (x>18&&x<38&&y>11&&y<28)?7:2; }
+  const L=CV.imClone(tex); const R=CV.makeImg(SW,SH,(x,y)=>CV.imSample(L,x+dispAt(x,y),y));
+  return {L,R,dispAt}; }
+
+// ===== STEP 1: block matching cost =====
+(function(){ const {L,R}=makeStereo(); const row=19; let bx=26; const win=2,maxD=10;
+  function render(){ const cs=6;
+    let s=''; for(let x=0;x<SW;x++){ s+=`<rect x="${x*cs}" y="2" width="${cs}" height="14" fill="${gray(L.d[row*SW+x])}"/>`; s+=`<rect x="${x*cs}" y="22" width="${cs}" height="14" fill="${gray(R.d[row*SW+x])}"/>`; }
+    s+=`<rect x="${(bx-win)*cs}" y="0" width="${(2*win+1)*cs}" height="18" fill="none" stroke="var(--hot)" stroke-width="2"/>`;
+    s+=`<text x="2" y="46" fill="var(--good)" font-size="9" font-family="monospace">왼(위)·오(아래)</text>`;
+    document.getElementById('s1img').innerHTML=wrap(SW*cs,52,s);
+    const rowL=[],rowR=[]; for(let i=0;i<SW;i++){rowL.push(L.d[row*SW+i]);rowR.push(R.d[row*SW+i]);}
+    const bm=CV.blockMatchSAD(rowL,rowR,bx,win,maxD);
+    // 비용 곡선
+    const PW=260,PH=150,padB=22; const mx=Math.max(...bm.costs),mn=Math.min(...bm.costs);
+    const xx=d=>10+d/maxD*(PW-20); const yy=c=>PH-padB-(c-mn)/(mx-mn||1)*(PH-padB-12);
+    let d=''; bm.costs.forEach((c,i)=>d+=(i?'L':'M')+xx(i).toFixed(1)+' '+yy(c).toFixed(1)+' ');
+    let p=`<path d="${d}" fill="none" stroke="var(--q)" stroke-width="2"/>`;
+    p+=`<line x1="${xx(bm.disp)}" y1="10" x2="${xx(bm.disp)}" y2="${PH-padB}" stroke="var(--good)" stroke-width="1.5" stroke-dasharray="3 3"/><circle cx="${xx(bm.disp)}" cy="${yy(bm.costs[bm.disp])}" r="4" fill="var(--good)"/>`;
+    p+=`<text x="10" y="${PH-6}" fill="var(--muted)" font-size="10" font-family="monospace">시차(밀기) →</text><text x="${xx(bm.disp)}" y="10" fill="var(--good)" font-size="10" font-family="monospace" text-anchor="middle">시차 ${bm.disp}</text>`;
+    document.getElementById('s1cost').innerHTML=wrap(PW,PH,p);
+    const truth=(bx>18&&bx<38)?7:2;
+    document.getElementById('lab1').innerHTML=`찾은 시차 <b style="color:var(--good)">${bm.disp}</b> (실제 ${truth}). 골짜기가 깊을수록 확신. ${Math.abs(bm.disp-truth)<=1?'정확히 맞췄어요!':'무늬가 약해 살짝 빗나감'}`; }
+  document.getElementById('bx1').addEventListener('input',e=>{bx=+e.target.value;render();}); render();
+})();
+
+// ===== STEP 2: disparity/depth map =====
+(function(){ const {L,R}=makeStereo(); const win=3,maxD=10; const cs=5;
+  function imgPanel(g){ let s=''; for(let y=0;y<SH;y++)for(let x=0;x<SW;x++) s+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="${gray(g.d[y*SW+x])}"/>`; return wrap(SW*cs,SH*cs,s); }
+  // 시차맵 계산 + 가벼운 평활(3x3 중앙값 근사: 평균)
+  const disp=CV.makeImg(SW,SH,()=>0);
+  for(let y=0;y<SH;y++){ const rowL=[],rowR=[]; for(let i=0;i<SW;i++){rowL.push(L.d[y*SW+i]);rowR.push(R.d[y*SW+i]);}
+    for(let x=0;x<SW;x++){ disp.d[y*SW+x]=CV.blockMatchSAD(rowL,rowR,x,win,maxD).disp; } }
+  // 평활
+  const ds=CV.makeImg(SW,SH,(x,y)=>{ let a=[]; for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)a.push(CV.imAt(disp,x+i,y+j)); a.sort((p,q)=>p-q); return a[4]; });
+  function render(){ document.getElementById('s2L').innerHTML=imgPanel(L); document.getElementById('s2R').innerHTML=imgPanel(R);
+    let s=''; for(let y=0;y<SH;y++)for(let x=0;x<SW;x++){ const dv=ds.d[y*SW+x]; const t=clamp(dv/8,0,1); // 시차 클수록 가까움→파랑
+      const col=`rgb(${40+215*(1-t)|0},${90+60*(1-Math.abs((1-t)-0.5)*2)|0},${230*t|0})`;
+      s+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="${col}"/>`; }
+    document.getElementById('s2D').innerHTML=wrap(SW*cs,SH*cs,s);
+    // 전경/배경 평균 시차
+    let fg=0,nf=0,bg=0,nb=0; for(let y=0;y<SH;y++)for(let x=0;x<SW;x++){ if(x>18&&x<38&&y>11&&y<28){fg+=ds.d[y*SW+x];nf++;}else{bg+=ds.d[y*SW+x];nb++;} }
+    document.getElementById('lab2').innerHTML=`전경 평균 시차 <b style="color:rgb(80,140,255)">${fmt(fg/nf,1)}</b>(가까움) vs 배경 <b style="color:rgb(255,140,60)">${fmt(bg/nb,1)}</b>(멈). 시차 차이가 깊이 차이로 — 전경이 떠올라요.`; }
+  render();
+})();
+
+// ===== STEP 3: far=low resolution, baseline =====
+(function(){ let Z=10,B=6; const f=80;
+  function render(){ const disp=f*B/Z; const dispFar=f*B/(Z+1); const dz=Math.abs(Z - f*B/(disp-1)); // 1px 오차 → 깊이오차
+    const W=340,H=150; let s='';
+    // 막대: 시차 크기 시각화
+    s+=`<text x="20" y="40" fill="var(--ink)" font-size="12" font-family="monospace">시차 = f·B/Z = ${fmt(disp,1)} px</text>`;
+    s+=`<rect x="20" y="50" width="${clamp(disp*4,2,300)}" height="16" fill="var(--v)"/>`;
+    s+=`<text x="20" y="90" fill="var(--muted)" font-size="11" font-family="monospace">1px 어긋나면 깊이 오차 ≈ ${fmt(dz,1)} (거리 단위)</text>`;
+    s+=`<text x="20" y="118" fill="${disp<2?'var(--hot)':'var(--good)'}" font-size="11.5" font-family="monospace">${disp<2?'시차<2px — 먼 곳, 깊이 흐릿!':'시차 충분 — 깊이 신뢰 가능'}</text>`;
+    document.getElementById('s3').innerHTML=wrap(W,H,s);
+    document.getElementById('lab3').innerHTML=`거리 ${Z}, 베이스라인 ${B} → 시차 ${fmt(disp,1)}px. 멀수록 시차↓(분해능↓). 베이스라인↑ 시차↑(먼 곳 개선) — 단 겹침 줄어듦.`; }
+  document.getElementById('z3').addEventListener('input',e=>{Z=+e.target.value;render();});
+  document.getElementById('b3').addEventListener('input',e=>{B=+e.target.value;render();}); render();
+})();
+</script>
+</body>
+</html>

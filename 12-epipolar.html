@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12 · 에피폴라와 삼각측량 — 컴퓨터비전, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:14px;} @media(max-width:600px){.two{grid-template-columns:1fr;}}
+  .cap{font-family:'JetBrains Mono',monospace; font-size:11px; text-align:center; margin:0 0 4px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 4 · 3D를 되찾다 · CH 12</div>
+    <h1>에피폴라와 삼각측량</h1>
+    <p class="intro">스테레오에서 "오른 사진의 어디를 뒤질까?"가 골칫거리였죠. 놀라운 사실 — <b>찾을 점은 반드시 한 직선(에피폴라 선) 위에 있어요</b>. 그래서 사진 <b>전체(2D)</b>가 아니라 <b>한 줄(1D)</b>만 뒤지면 돼요. 짝을 찾으면, 두 카메라에서 <b>그 점을 향해 뻗은 두 광선의 교차점</b>이 3D 위치예요(<b>삼각측량</b>). 이 둘이 스테레오·3D 복원의 엔진이에요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 한 줄만 뒤지면 된다</button>
+    <button data-s="1">01 · 두 광선의 교차</button>
+    <button data-s="2">02 · 찾고 → 교차 → 3D</button>
+    <button data-s="3">03 · 복원의 엔진</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — Search Just One Line</span>
+    <h2>대응점은 반드시 "에피폴라 선" 위에</h2>
+    <p class="lead">왼 사진에서 <b>점을 클릭</b>하면, 그 점에 대응하는 오른 사진의 점은 <b>어디에나</b> 있는 게 아니라 <span style="color:var(--hot)">에피폴라 선</span> 위에만 있어요. (나란히 정렬된 두 카메라에선 <b>같은 가로줄</b>이에요.) 그래서 2D 전체가 아니라 <b>1D 한 줄</b>만 뒤지면 짝을 찾죠 — 11장 블록매칭이 가로로만 민 이유예요.</p>
+    <div class="two">
+      <div><p class="cap">왼 사진 (점 클릭)</p><div class="scene" id="s0L"></div></div>
+      <div><p class="cap">오른 사진 (에피폴라 선)</p><div class="scene" id="s0R"></div></div>
+    </div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ 탐색이 평면(수천 후보)에서 직선(수십 후보)으로 — 빠르고 덜 헷갈려요.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Two Rays Cross</span>
+    <h2>두 카메라의 광선이 만나는 한 점 = 3D</h2>
+    <p class="lead">짝을 찾았다면 — 왼 카메라는 그 점을 향해 <b>광선 하나</b>를, 오른 카메라도 <b>광선 하나</b>를 뻗어요. 두 광선이 <b>딱 만나는 한 점</b>이 진짜 3D 위치죠(삼각측량). <b>오른 사진 속 점</b>을 에피폴라 선 위에서 끌어보세요 — 교차점(3D)이 <b>가까워졌다 멀어졌다</b> 해요.</p>
+    <div class="scene" id="s1"></div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 오른 점이 왼 점에 가까울수록(시차↓) 교차점이 <b>멀고</b>, 멀수록(시차↑) <b>가까워요</b> — 시차=깊이 복습.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Match → Cross → 3D</span>
+    <h2>한 줄에서 짝 찾고, 교차로 3D 복원</h2>
+    <p class="lead">둘을 합치면 3D 복원이 완성돼요: ① 왼 점의 <b>에피폴라 선(같은 줄)</b>을 따라 ② <b>가장 닮은 짝</b>을 찾고 ③ 두 광선을 <b>교차</b>시켜 깊이를 얻어요. 여러 점에 이걸 반복하면 장면의 <b>3D 점구름</b>이 솟아요. <b>실행</b>해 보세요.</p>
+    <div class="row" style="margin:8px 0"><button class="btn play" id="go2">▶ 3D 복원</button> <button class="btn" id="rst2">↺ 리셋</button></div>
+    <div class="scene" id="s2"></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ 한 장이 버린 깊이가, 에피폴라(빠른 매칭)+삼각측량(교차)으로 <b>점구름</b>이 되어 돌아왔어요.</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — The Engine of Reconstruction</span>
+    <h2>스테레오·SfM·SLAM이 모두 이 위에</h2>
+    <p class="lead">에피폴라(탐색 줄이기) + 삼각측량(광선 교차)은 <b>모든 3D 복원의 엔진</b>이에요. 카메라 두 대(스테레오)든, 한 대로 <b>움직이며</b> 찍든(SfM·비주얼 오도메트리) 원리는 같죠. 다만 — 카메라들의 <b>상대 위치·방향(자세)</b>을 알아야 광선을 정확히 그릴 수 있어요. 그 자세를 매칭에서 추정하고, 여러 프레임에 누적하는 게 다음 PART예요.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 두 시점을 넘어 <b>움직이는 한 대</b>로 카메라 경로와 3D를 함께 복원. 다음 → <a href="13-vo.html" style="color:var(--q);font-weight:700">CH 13 · 비주얼 오도메트리</a> <span style="color:var(--faint)">(카메라 자세의 행렬 표현은 변환 트랙)</span></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 에피폴라·삼각측량 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '12 · 에피폴라');
+VZ.setupStepper();
+const CV=VZ.CV, fmt=VZ.fmt, clamp=VZ.clamp;
+function wrap(W,H,inner,label){ return `<svg viewBox="0 0 ${W} ${H}" width="100%">${inner}${label?`<text x="8" y="14" fill="var(--faint)" font-size="11" font-family="monospace">${label}</text>`:''}</svg>`; }
+function gray(v){ const c=Math.round(clamp(v,0,1)*255); return `rgb(${c},${c},${c})`; }
+// 합성 장면(두 사진 공용): 텍스처 + 전경 사각, 오른 사진은 행별 시차 이동
+const W=44,H=34; let _s=5; function rng(){ _s=(_s*1103515245+12345)&0x7fffffff; return _s/0x7fffffff; }
+function scene(){ _s=5; const tex=CV.makeImg(W,H,()=>0.25+0.6*rng());
+  function disp(x,y){ return (x>16&&x<32&&y>10&&y<24)?6:2; }
+  const L=CV.imClone(tex); const R=CV.makeImg(W,H,(x,y)=>CV.imSample(L,x+disp(x,y),y));
+  return {L,R,disp}; }
+const SC=scene();
+function imgSVG(g,cs,extra){ let s=''; for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++) s+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="${gray(g.d[y*g.w+x])}"/>`; return wrap(g.w*cs,g.h*cs,s+(extra||'')); }
+
+// ===== STEP 0: epipolar line (same row) =====
+(function(){ let pt=[26,16];
+  function render(){ const cs=7;
+    const exL=`<circle cx="${pt[0]*cs+cs/2}" cy="${pt[1]*cs+cs/2}" r="5" fill="var(--hot)" stroke="#fff" stroke-width="1.5"/><line x1="0" y1="${pt[1]*cs+cs/2}" x2="${W*cs}" y2="${pt[1]*cs+cs/2}" stroke="var(--hot)" stroke-width="1" opacity=".4" stroke-dasharray="3 3"/>`;
+    document.getElementById('s0L').innerHTML=imgSVG(SC.L,cs,exL);
+    // 오른: 에피폴라 선(같은 행) 강조 + 실제 짝 위치(시차만큼 왼쪽)
+    const d=SC.disp(pt[0],pt[1]); const mx=(pt[0]-d);
+    const exR=`<line x1="0" y1="${pt[1]*cs+cs/2}" x2="${W*cs}" y2="${pt[1]*cs+cs/2}" stroke="var(--hot)" stroke-width="2.5" opacity=".8"/><circle cx="${mx*cs+cs/2}" cy="${pt[1]*cs+cs/2}" r="5" fill="var(--good)" stroke="#fff" stroke-width="1.5"/>`;
+    document.getElementById('s0R').innerHTML=imgSVG(SC.R,cs,exR);
+    document.getElementById('lab0').innerHTML=`왼 점의 짝은 <b style="color:var(--hot)">같은 가로줄</b>(에피폴라 선) 위 <span style="color:var(--good)">초록</span>에 있어요 — 시차 ${d}px만큼 왼쪽. 한 줄(${W}칸)만 보면 돼요.`; }
+  const el=document.getElementById('s0L');
+  el.addEventListener('pointerdown',e=>{ const sv=el.querySelector('svg'); const r=sv.getBoundingClientRect(); pt=[clamp(Math.round((e.clientX-r.left)/r.width*W),2,W-3),clamp(Math.round((e.clientY-r.top)/r.height*H),2,H-3)]; render(); });
+  render();
+})();
+
+// ===== STEP 1: triangulation (top-down) =====
+(function(){ const VW=340,VH=240, YB=210, F=80, C1x=120,C2x=220, IMGY=YB-F;
+  // 왼 점 고정(이미지 좌표 u1), 오른 점 u2 드래그(에피폴라=이미지선). 광선 교차=3D.
+  let u1=150; let u2x=185; // 이미지선 위 x좌표
+  function rayFrom(cx, ux){ // 카메라(cx,YB)에서 이미지선의 ux 통과 → 위로 뻗는 광선 방향
+    return [ux-cx, IMGY-YB]; }
+  function intersect(){ // 두 광선 교차점
+    const d1=rayFrom(C1x,u1), d2=rayFrom(C2x,u2x);
+    // P = C1 + t*d1 = C2 + s*d2
+    const ax=C1x,ay=YB,bx=C2x,by=YB; const den=d1[0]*(-d2[1])-d1[1]*(-d2[0]);
+    if(Math.abs(den)<1e-6)return null; const t=((bx-ax)*(-d2[1])-(by-ay)*(-d2[0]))/den;
+    return [ax+d1[0]*t, ay+d1[1]*t]; }
+  function render(){ const P=intersect();
+    let s=`<line x1="20" y1="${IMGY}" x2="${VW-20}" y2="${IMGY}" stroke="var(--q)" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${VW-20}" y="${IMGY-6}" fill="var(--q)" font-size="10" font-family="monospace" text-anchor="end">이미지선(에피폴라)</text>`;
+    // 광선
+    if(P){ s+=`<line x1="${C1x}" y1="${YB}" x2="${P[0]}" y2="${P[1]}" stroke="var(--good)" stroke-width="1.6"/><line x1="${C2x}" y1="${YB}" x2="${P[0]}" y2="${P[1]}" stroke="var(--hot)" stroke-width="1.6"/>`; }
+    s+=`<circle cx="${C1x}" cy="${YB}" r="6" fill="var(--good)"/><circle cx="${C2x}" cy="${YB}" r="6" fill="var(--hot)"/><text x="${C1x}" y="${YB+18}" fill="var(--good)" font-size="10" font-family="monospace" text-anchor="middle">왼</text><text x="${C2x}" y="${YB+18}" fill="var(--hot)" font-size="10" font-family="monospace" text-anchor="middle">오른</text>`;
+    s+=`<circle cx="${u1}" cy="${IMGY}" r="4" fill="var(--good)"/><circle cx="${u2x}" cy="${IMGY}" r="5" fill="var(--hot)" stroke="#fff" stroke-width="1.5"/>`;
+    if(P) s+=`<circle cx="${P[0]}" cy="${P[1]}" r="8" fill="var(--v)" stroke="#fff" stroke-width="1.5"/>`;
+    document.getElementById('s1').innerHTML=wrap(VW,VH,s,'두 광선의 교차');
+    const disp=Math.abs(u1-u2x); const depth=P?(YB-P[1]):0;
+    document.getElementById('lab1').innerHTML= P? `시차 ${fmt(disp,0)}px → 교차점 깊이 <b style="color:var(--v)">${fmt(depth,0)}</b>. 오른 점을 왼 점 쪽으로 끌면(시차↓) 교차점이 <b>멀어져요</b>.`:'두 광선이 나란해 교차점이 무한대(멀리).'; }
+  const el=document.getElementById('s1'); let drag=false;
+  function set(e){ const sv=el.querySelector('svg'); const r=sv.getBoundingClientRect(); u2x=clamp((e.clientX-r.left)/r.width*VW, C2x-70, u1+40); render(); }
+  el.addEventListener('pointerdown',e=>{drag=true;set(e);}); el.addEventListener('pointermove',e=>{if(drag)set(e);});
+  const up=()=>drag=false; el.addEventListener('pointerup',up); el.addEventListener('pointerleave',up); render();
+})();
+
+// ===== STEP 2: full reconstruction (match along row + triangulate → point cloud) =====
+(function(){ const win=3,maxD=10; let shown=0,timer=null; const cs=5;
+  // 샘플 점들(전경/배경)에서 시차 → 깊이(top-down 점구름)
+  const samples=[]; for(let y=4;y<H-4;y+=4)for(let x=6;x<W-6;x+=4){ const rowL=[],rowR=[]; for(let i=0;i<W;i++){rowL.push(SC.L.d[y*W+i]);rowR.push(SC.R.d[y*W+i]);}
+    const d=CV.blockMatchSAD(rowL,rowR,x,win,maxD).disp; samples.push({x,y,d}); }
+  function render(){
+    // 왼쪽: 왼사진 + 처리된 점, 오른쪽: 점구름(top-down: x=가로, 깊이=세로)
+    const IW=W*cs; let s=imgPanelStr(SC.L);
+    for(let i=0;i<shown&&i<samples.length;i++){ const sm=samples[i]; s+=`<circle cx="${sm.x*cs+cs/2}" cy="${sm.y*cs+cs/2}" r="2.5" fill="${sm.d>=4?'rgb(90,150,255)':'rgb(255,140,60)'}"/>`; }
+    document.getElementById('s2').innerHTML=`<div class="two"><div><div class="cap">왼 사진 + 매칭점</div>${wrap(IW,H*cs,s)}</div><div><div class="cap">복원된 3D 점구름(위에서 봄)</div>${cloud()}</div></div>`;
+    document.getElementById('lab2').innerHTML= shown>=samples.length?`${samples.length}개 점 복원 — <span style="color:rgb(90,150,255)">전경(가까움)</span>이 <span style="color:rgb(255,140,60)">배경(멈)</span>보다 앞으로 솟았어요. 깊이가 점구름으로!`:(timer?`복원 중… ${shown}/${samples.length}`:'"3D 복원"을 눌러보세요.'); }
+  function imgPanelStr(g){ let s=''; for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++) s+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="${gray(g.d[y*g.w+x])}"/>`; return s; }
+  function cloud(){ const CW=W*cs,CH2=H*cs; let s=`<rect x="0" y="0" width="${CW}" height="${CH2}" fill="#0a0e1a"/>`;
+    // top-down: x그대로, 깊이 = f*B/disp (가까움=아래)
+    for(let i=0;i<shown&&i<samples.length;i++){ const sm=samples[i]; const depth=80*6/Math.max(1,sm.d); const yy=clamp(CH2-10 - depth*0.8, 8, CH2-8);
+      s+=`<circle cx="${sm.x*cs+cs/2}" cy="${yy}" r="2.5" fill="${sm.d>=4?'rgb(90,150,255)':'rgb(255,140,60)'}"/>`; }
+    s+=`<text x="6" y="14" fill="var(--faint)" font-size="9" font-family="monospace">↑멈 ↓가까움</text>`;
+    return wrap(CW,CH2,s); }
+  function play(){ if(timer)clearInterval(timer); shown=0; timer=setInterval(()=>{ shown=Math.min(shown+6,samples.length); render(); if(shown>=samples.length){clearInterval(timer);timer=null;} },60); }
+  document.getElementById('go2').onclick=play;
+  document.getElementById('rst2').onclick=()=>{ if(timer)clearInterval(timer); shown=0; render(); }; render();
+})();
+
+// ===== STEP 3: engine diagram =====
+(function(){ const VW=360,VH=160;
+  let s=`<text x="${VW/2}" y="22" fill="var(--ink)" font-size="13" font-family="monospace" text-anchor="middle">에피폴라(탐색↓) + 삼각측량(교차) = 3D 복원</text>`;
+  const boxes=[['스테레오','두 대 동시'],['SfM','여러 장 batch'],['VO/SLAM','한 대 움직이며']];
+  boxes.forEach((b,i)=>{ const x=30+i*110; s+=`<rect x="${x}" y="50" width="95" height="64" rx="10" fill="var(--panel-2)" stroke="var(--line)"/><text x="${x+47}" y="80" fill="var(--ink)" font-size="13" font-family="monospace" text-anchor="middle" font-weight="700">${b[0]}</text><text x="${x+47}" y="100" fill="var(--muted)" font-size="10" font-family="monospace" text-anchor="middle">${b[1]}</text>`;
+    if(i<2)s+=`<text x="${x+103}" y="86" fill="var(--q)" font-size="14" text-anchor="middle">→</text>`; });
+  s+=`<text x="${VW/2}" y="140" fill="var(--faint)" font-size="10.5" font-family="monospace" text-anchor="middle">모두 같은 원리 · 카메라 자세를 알수록 정확</text>`;
+  document.getElementById('s3').innerHTML=wrap(VW,VH,s);
+  document.getElementById('lab3').innerHTML=`두 시점이면 깊이가 나와요. 한 대로 움직이며 이걸 반복하면 카메라 경로까지 — 다음 장 비주얼 오도메트리.`;
+})();
+</script>
+</body>
+</html>
