@@ -51,9 +51,10 @@
     <h2>컬러 = 빨강·초록·파랑 세 장의 겹</h2>
     <p class="lead">컬러 사진은 흑백 <b>세 장</b>을 겹친 거예요 — <span style="color:#ff6b6b">빨강(R)</span>, <span style="color:#51cf66">초록(G)</span>, <span style="color:#5b8cff">파랑(B)</span> 각각의 밝기. 세 겹을 합치면 색이 나와요. 아래에서 원본과 <b>세 채널</b>을 비교하세요. 채널을 끄면(슬라이더 0) 그 색이 빠진 게 보여요.</p>
     <div class="ctl"><label>R</label><input type="range" id="rW" min="0" max="100" value="100"><label>G</label><input type="range" id="gW" min="0" max="100" value="100"><label>B</label><input type="range" id="bW" min="0" max="100" value="100"></div>
-    <div class="three">
+    <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:10px;">
       <div><p class="cap" style="color:var(--ink)">합친 색 (R·G·B)</p><div class="scene" id="s1c"></div></div>
       <div><p class="cap" style="color:#ff6b6b">R 채널</p><div class="scene" id="s1r"></div></div>
+      <div><p class="cap" style="color:#51cf66">G 채널</p><div class="scene" id="s1g"></div></div>
       <div><p class="cap" style="color:#5b8cff">B 채널</p><div class="scene" id="s1b"></div></div>
     </div>
     <p class="big" id="lab1"></p>
@@ -126,11 +127,12 @@ function scene0(){ return CV.makeImg(16,16,(x,y)=>{ const bg=0.15+0.4*(y/15); co
     s+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="rgb(${Math.round(R*rW*255)},${Math.round(G*gW*255)},${Math.round(B*bW*255)})"/>`; }
     return `<svg viewBox="0 0 ${W*cs} ${H*cs}" width="100%">${s}</svg>`; }
   function chanSVG(idx,tint){ const cs=16; let s=''; for(let y=0;y<H;y++)for(let x=0;x<W;x++){ const v=rgbAt(x,y)[idx]; const c=Math.round(v*255);
-    const col = tint==='r'?`rgb(${c},${Math.round(c*.25)},${Math.round(c*.25)})`: tint==='b'?`rgb(${Math.round(c*.3)},${Math.round(c*.5)},${c})`:`rgb(${c},${c},${c})`;
+    const col = tint==='r'?`rgb(${c},${Math.round(c*.25)},${Math.round(c*.25)})`: tint==='g'?`rgb(${Math.round(c*.25)},${c},${Math.round(c*.3)})`: tint==='b'?`rgb(${Math.round(c*.3)},${Math.round(c*.5)},${c})`:`rgb(${c},${c},${c})`;
     s+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="${col}"/>`; }
     return `<svg viewBox="0 0 ${W*cs} ${H*cs}" width="100%">${s}</svg>`; }
   function render(){ document.getElementById('s1c').innerHTML=colorSVG();
     document.getElementById('s1r').innerHTML=chanSVG(0,'r');
+    document.getElementById('s1g').innerHTML=chanSVG(1,'g');
     document.getElementById('s1b').innerHTML=chanSVG(2,'b');
     document.getElementById('lab1').innerHTML=`태양은 <b style="color:#ff6b6b">R</b>·<b style="color:#51cf66">G</b>가 높고 <b style="color:#5b8cff">B</b>는 낮아 노랑. R 슬라이더를 0으로 내리면 태양이 어두워져요(빨강 성분 빠짐).`; }
   document.getElementById('rW').addEventListener('input',e=>{rW=e.target.value/100;render();});
