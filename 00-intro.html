@@ -94,8 +94,12 @@ const W0=300,H0=240, CAMX=40, CAMY=120, IMGX=95; // 카메라 오른쪽으로 �
 function svgWrap(w,h,inner,label){ return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="background:var(--panel-2);border:1px solid var(--line);border-radius:12px;display:block">${inner}${label?`<text x="8" y="16" fill="var(--faint)" font-size="11" font-family="monospace">${label}</text>`:''}</svg>`; }
 
 // ===== STEP 0: depth lost (side view + 1D image) =====
-(function(){ let P=[210,80]; // 3D 점(옆에서 본 X=깊이, Y=높이)
-  // 광선: 카메라(CAMX,CAMY) → P. 이미지평면 x=IMGX 와의 교점 v(세로좌표)
+(function(){ // 고정 광선: 카메라에서 이미지면의 고정 픽셀 v0를 지난다. 점은 이 광선 위에서 '깊이'만 움직임.
+  const v0=78; const dir=[(IMGX-CAMX), (v0-CAMY)]; const dlen=Math.hypot(dir[0],dir[1]); const u=[dir[0]/dlen,dir[1]/dlen];
+  let depthT=170; // 카메라로부터 광선 거리(px)
+  function ptAt(t){ return [CAMX+u[0]*t, CAMY+u[1]*t]; }
+  let P=ptAt(depthT);
+  // 광선 위 점은 항상 같은 이미지 픽셀 v0에 찍힘
   function proj(p){ const t=(IMGX-CAMX)/(p[0]-CAMX); return CAMY + t*(p[1]-CAMY); }
   function render(){ const v=proj(P);
     // 옆에서 본 그림
@@ -117,8 +121,8 @@ function svgWrap(w,h,inner,label){ return `<svg viewBox="0 0 ${w} ${h}" width="1
     document.getElementById('lab0').innerHTML=`점의 깊이(카메라로부터 거리) ≈ <b>${fmt((P[0]-CAMX)/10,1)}</b> — 끌어서 바꿔도 <b style="color:var(--v)">사진 속 점은 제자리</b>. 거리를 알 수 없어요.`; }
   const el=document.getElementById('s0a'); let drag=false;
   function px(e){ const sv=el.querySelector('svg'); if(!sv)return null; const r=sv.getBoundingClientRect(); return [(e.clientX-r.left)/r.width*W0, (e.clientY-r.top)/r.height*H0]; }
-  function set(e){ const p=px(e); if(p){ // 광선 위로 구속하지 않고 자유 이동하되 카메라 앞(x>IMGX)만
-    P=[clamp(p[0],IMGX+15,W0-10), clamp(p[1],25,H0-25)]; render(); } }
+  function set(e){ const p=px(e); if(p){ // 커서를 광선 위로 투영 → 깊이(t)만 변함
+    const t=clamp((p[0]-CAMX)*u[0]+(p[1]-CAMY)*u[1], (IMGX-CAMX)/u[0]+20, 270); P=ptAt(t); render(); } }
   el.addEventListener('pointerdown',e=>{drag=true;set(e);}); el.addEventListener('pointermove',e=>{if(drag)set(e);});
   const up=()=>drag=false; el.addEventListener('pointerup',up); el.addEventListener('pointerleave',up); render();
 })();
