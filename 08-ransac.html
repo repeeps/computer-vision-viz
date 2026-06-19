@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>08 · RANSAC — 컴퓨터비전, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:14px;} @media(max-width:600px){.two{grid-template-columns:1fr;}}
+  .two .cap{font-family:'JetBrains Mono',monospace; font-size:11px; text-align:center; margin:0 0 4px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 3 · 시점을 잇다 · CH 08</div>
+    <h1>RANSAC: 틀린 점은 무시하기</h1>
+    <p class="intro">매칭에는 늘 <b>가짜 짝(이상치)</b>이 섞여요. 그런데 "모든 점을 최대한 맞추는" 보통의 방법(최소제곱)은 <b>이상치 하나에도 휘둘려</b> 엉뚱한 답을 내요. RANSAC의 발상은 반대예요 — <b>아주 적은 점만 뽑아 모델을 세우고, 거기에 동의하는 점(인라이어)이 가장 많은 모델</b>을 채택해요. 다수가 동의하면 옳다고 보는 거죠. 가짜는 자연히 무시돼요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 이상치의 횡포</button>
+    <button data-s="1">01 · 뽑고·세고·고른다</button>
+    <button data-s="2">02 · 가짜 매칭 걸러내기</button>
+    <button data-s="3">03 · 어디서나 쓰는 도구</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — Outliers Wreck It</span>
+    <h2>이상치 하나가 평균을 망친다</h2>
+    <p class="lead">대부분 한 직선 위에 있는 점들에 <b>이상치 몇 개</b>를 더해봐요. <span style="color:var(--hot)">최소제곱(모든 점에 맞추기)</span>은 이상치에 끌려가 <b>비뚤어져요</b>. <span style="color:var(--good)">RANSAC</span>은 다수(인라이어)만 보고 <b>진짜 직선</b>을 지켜요. <b>이상치</b>를 늘려 둘의 차이를 보세요.</p>
+    <div class="ctl"><label>이상치 개수</label><input type="range" id="out0" min="0" max="15" value="6"></div>
+    <div class="scene" id="s0"></div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ "더 많은 점에 맞출수록 정확"은 <b>거짓</b>이에요 — 틀린 점이 섞이면 오히려 망가져요.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Sample, Count, Keep</span>
+    <h2>두 점만 뽑아 직선을 세우고, 동의표를 센다</h2>
+    <p class="lead">RANSAC 한 바퀴: ① 점 <b>2개를 무작위로</b> 뽑아 직선 후보를 그린다 → ② 그 직선에 <b>충분히 가까운 점(인라이어)</b>을 센다 → ③ <b>표가 가장 많은 후보</b>를 기억. 이걸 여러 번 반복하면 다수가 동의하는 직선이 이겨요. <b>한 번 더</b>를 눌러 시도를 쌓아보세요.</p>
+    <div class="ctl"><button class="btn play" id="one1">🎲 한 번 더</button> <button class="btn play" id="auto1">⏩ 자동 30회</button> <button class="btn" id="rst1">↺ 리셋</button></div>
+    <div class="scene" id="s1"></div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 운 좋게 <b>인라이어 2개</b>를 뽑으면 표가 왕창 — 그게 최종 승자가 돼요. 가짜 점 2개를 뽑으면 표가 적어 탈락.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Filter Bad Matches</span>
+    <h2>가짜 매칭을 RANSAC으로 솎아낸다</h2>
+    <p class="lead">앞 장 매칭으로 돌아가요. 두 사진의 짝 중엔 <b>일관된 진짜 짝</b>과 <b>제멋대로인 가짜 짝</b>이 섞여 있어요. RANSAC은 "<b>같은 이동(변환)에 동의하는</b> 짝이 가장 많은" 해를 찾아 — 진짜만 <span style="color:var(--good)">인라이어</span>로 남기고 가짜는 <span style="color:var(--hot)">버려요</span>. <b>실행</b>해 보세요.</p>
+    <div class="ctl"><button class="btn play" id="go2">▶ RANSAC 실행</button> <button class="btn" id="rst2">↺ 리셋</button></div>
+    <div class="scene" id="s2"></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ 매칭(07) + RANSAC(08)이면 가짜 짝이 섞여도 두 사진의 변환을 <b>안정적으로</b> 구해요.</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — A Universal Tool</span>
+    <h2>틀린 데이터가 섞인 어디서나</h2>
+    <p class="lead">RANSAC은 직선·호모그래피만이 아니라 <b>이상치가 섞인 모든 추정</b>에 써요 — 두 사진의 카메라 움직임 추정, 3D 점 정합, 평면 찾기 등. 핵심은 늘 같아요: "<b>적게 뽑아 가설을 세우고, 다수의 동의로 검증</b>". 그래서 뒤의 <b>비주얼 오도메트리·SLAM</b>에서도 다시 만나요. 허프(투표)와는 사촌 — 둘 다 다수결로 잡음을 이겨요.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 매칭·강건추정까지 갖췄어요. 이제 시간으로 이어볼까요. 다음 → <a href="09-optical-flow.html" style="color:var(--q);font-weight:700">CH 09 · 옵티컬플로우</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · RANSAC 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '08 · RANSAC');
+VZ.setupStepper();
+const CV=VZ.CV, fmt=VZ.fmt, clamp=VZ.clamp;
+const W=380,H=240;
+function mul(seed){ return function(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }; }
+function lineEndsFromTR(theta,rho){ const dx=-Math.sin(theta),dy=Math.cos(theta); const x0=rho*Math.cos(theta),y0=rho*Math.sin(theta); return [[x0-dx*600,y0-dy*600],[x0+dx*600,y0+dy*600]]; }
+
+// ===== STEP 0: LS vs RANSAC under outliers =====
+(function(){ let nout=6;
+  function build(){ const rng=mul(42); let pts=[]; // 진짜 직선 y=0.5x+40
+    for(let i=0;i<24;i++){ const x=20+i*14; pts.push([x, 0.5*x+40+(rng()-0.5)*8, true]); }
+    for(let i=0;i<nout;i++){ pts.push([20+rng()*340, 20+rng()*200, false]); } return pts; }
+  function render(){ const pts=build(); const P=pts.map(p=>[p[0],p[1]]);
+    const ls=CV.lsLine(P); const rs=CV.ransacLine(P,300,9,mul(7));
+    let s=''; pts.forEach(p=>s+=`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${p[2]?'var(--q)':'var(--hot)'}"/>`);
+    const [la,lb]=lineEndsFromTR(ls.theta,ls.rho); s+=`<line x1="${la[0]}" y1="${la[1]}" x2="${lb[0]}" y2="${lb[1]}" stroke="var(--hot)" stroke-width="2.5"/>`;
+    const [ra,rb]=lineEndsFromTR(rs.theta,rs.rho); s+=`<line x1="${ra[0]}" y1="${ra[1]}" x2="${rb[0]}" y2="${rb[1]}" stroke="var(--good)" stroke-width="2.5"/>`;
+    s+=`<text x="12" y="20" fill="var(--hot)" font-size="11" font-family="monospace">최소제곱(이상치에 휘둘림)</text><text x="12" y="36" fill="var(--good)" font-size="11" font-family="monospace">RANSAC(다수만)</text>`;
+    document.getElementById('s0').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+    document.getElementById('lab0').innerHTML=`이상치 <b style="color:var(--hot)">${nout}</b>개 — 최소제곱은 기울어지고, RANSAC은 <b style="color:var(--good)">인라이어 ${rs.inliers.length}개</b>로 진짜 직선 유지.`; }
+  document.getElementById('out0').addEventListener('input',e=>{nout=+e.target.value;render();}); render();
+})();
+
+// 공용 점집합(인라이어+이상치)
+function makePts(){ const rng=mul(99); let pts=[]; for(let i=0;i<22;i++){ const x=24+i*15; pts.push([x,0.45*x+50+(rng()-0.5)*7]); } for(let i=0;i<10;i++)pts.push([24+rng()*340,20+rng()*200]); return pts; }
+
+// ===== STEP 1: RANSAC iterations =====
+(function(){ const pts=makePts(); const rng=mul(3); let best=null, tries=0, cur=null, timer=null; const TH=9;
+  function trial(){ tries++; const i=Math.floor(rng()*pts.length); let j=Math.floor(rng()*pts.length); if(j===i)j=(j+1)%pts.length;
+    const p=pts[i],q=pts[j]; const dx=q[0]-p[0],dy=q[1]-p[1]; const theta=Math.atan2(dy,dx)+Math.PI/2; const rho=p[0]*Math.cos(theta)+p[1]*Math.sin(theta);
+    let inl=[]; pts.forEach((m,k)=>{ if(CV.lineDist(m,theta,rho)<=TH)inl.push(k); });
+    cur={i,j,theta,rho,inl}; if(!best||inl.length>best.inl.length)best={theta,rho,inl:inl.slice(),tries}; render(); }
+  function render(){ let s='';
+    const inlSet=new Set(cur?cur.inl:[]);
+    pts.forEach((p,k)=>s+=`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${inlSet.has(k)?'var(--good)':'var(--muted)'}"/>`);
+    if(cur){ const [a,b]=lineEndsFromTR(cur.theta,cur.rho); s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="var(--q)" stroke-width="2" stroke-dasharray="5 4"/>`;
+      [pts[cur.i],pts[cur.j]].forEach(p=>s+=`<circle cx="${p[0]}" cy="${p[1]}" r="7" fill="none" stroke="var(--hot)" stroke-width="2.5"/>`); }
+    if(best){ const [a,b]=lineEndsFromTR(best.theta,best.rho); s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="var(--good)" stroke-width="2.5"/>`; }
+    document.getElementById('s1').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+    document.getElementById('lab1').innerHTML= !cur?'"한 번 더"로 2점을 뽑아 후보 직선을 세워보세요.':`시도 ${tries} · 이번 후보 인라이어 <b>${cur.inl.length}</b> · <b style="color:var(--good)">최고 기록 ${best.inl.length}</b>(${best.tries}번째 시도). 인라이어 2개를 뽑으면 표가 폭증해요.`; }
+  document.getElementById('one1').onclick=trial;
+  document.getElementById('auto1').onclick=()=>{ if(timer)clearInterval(timer); let n=0; timer=setInterval(()=>{ trial(); if(++n>=30){clearInterval(timer);timer=null;} },120); };
+  document.getElementById('rst1').onclick=()=>{ if(timer)clearInterval(timer); best=null;cur=null;tries=0; document.getElementById('s1').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%"></svg>`; let s='';pts.forEach(p=>s+=`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(--muted)"/>`); document.getElementById('s1').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`; document.getElementById('lab1').innerHTML='"한 번 더"로 시작하세요.'; };
+  document.getElementById('rst1').onclick();
+})();
+
+// ===== STEP 2: RANSAC on matches (translation model) =====
+(function(){ const rng=mul(21); const NW=170,NH=150,ox2=NW+30;
+  // A의 특징들, B는 일관된 이동 (shift) + 일부 가짜 짝
+  const shift=[16,-12]; let feats=[]; for(let i=0;i<8;i++)feats.push([20+rng()*(NW-40),20+rng()*(NH-40)]);
+  // 매칭: 6개는 진짜(같은 이동), 3개는 가짜(랜덤 대상)
+  let matches=feats.map((f,i)=>{ if(i<5) return {a:f,b:[f[0]+shift[0],f[1]+shift[1]],real:true}; return {a:f,b:[20+rng()*(NW-40),20+rng()*(NH-40)],real:false}; });
+  let done=false, inlierIdx=[];
+  function ransac(){ // 모델=이동(dx,dy), 1개 매칭으로 후보, 동의표 카운트
+    let best=[]; for(let it=0;it<80;it++){ const m=matches[Math.floor(rng()*matches.length)]; const dx=m.b[0]-m.a[0],dy=m.b[1]-m.a[1];
+      let inl=[]; matches.forEach((mm,k)=>{ if(Math.hypot((mm.b[0]-mm.a[0])-dx,(mm.b[1]-mm.a[1])-dy)<=8)inl.push(k); });
+      if(inl.length>best.length)best=inl; } inlierIdx=best; done=true; render(); }
+  function render(){ let s=`<rect x="0" y="0" width="${NW}" height="${NH}" fill="#0c1020"/><rect x="${ox2}" y="0" width="${NW}" height="${NH}" fill="#0c1020"/>`;
+    matches.forEach((m,k)=>{ const inl=inlierIdx.includes(k); const col= !done?'var(--q)': inl?'var(--good)':'var(--hot)';
+      s+=`<circle cx="${m.a[0]}" cy="${m.a[1]}" r="4" fill="${col}"/><circle cx="${m.b[0]+ox2}" cy="${m.b[1]}" r="4" fill="${col}"/>`;
+      s+=`<line x1="${m.a[0]}" y1="${m.a[1]}" x2="${m.b[0]+ox2}" y2="${m.b[1]}" stroke="${col}" stroke-width="${inl?2:1.4}" opacity="${(done&&!inl)?0.4:0.9}" stroke-dasharray="${(done&&!inl)?'4 3':''}"/>`; });
+    s+=`<text x="${NW/2}" y="${NH+16}" fill="var(--muted)" font-size="11" font-family="monospace" text-anchor="middle">사진 A</text><text x="${ox2+NW/2}" y="${NH+16}" fill="var(--muted)" font-size="11" font-family="monospace" text-anchor="middle">사진 B</text>`;
+    document.getElementById('s2').innerHTML=`<svg viewBox="0 0 ${ox2+NW} ${NH+24}" width="100%">${s}</svg>`;
+    document.getElementById('lab2').innerHTML= !done?`매칭 ${matches.length}개(진짜+가짜 섞임). "실행"을 누르세요.`:`인라이어 <b style="color:var(--good)">${inlierIdx.length}</b>개(같은 이동에 동의) · 가짜 <b style="color:var(--hot)">${matches.length-inlierIdx.length}</b>개 버림. 변환을 안정적으로 복원.`; }
+  document.getElementById('go2').onclick=ransac;
+  document.getElementById('rst2').onclick=()=>{ done=false;inlierIdx=[];render(); }; render();
+})();
+
+// ===== STEP 3: where RANSAC is used =====
+(function(){ const W=380,H=150;
+  const items=[['📏','직선·원 맞추기'],['🖼️','파노라마 호모그래피'],['🧭','카메라 움직임(VO)'],['🗺️','SLAM 랜드마크 정합']];
+  let inner=`<text x="${W/2}" y="24" fill="var(--ink)" font-size="13" font-family="monospace" text-anchor="middle">"적게 뽑아 가설 → 다수 동의로 검증"</text>`;
+  items.forEach((it,i)=>{ const x=20+i*92; inner+=`<rect x="${x}" y="50" width="80" height="70" rx="10" fill="var(--panel-2)" stroke="var(--line)"/><text x="${x+40}" y="84" font-size="22" text-anchor="middle">${it[0]}</text><text x="${x+40}" y="108" fill="var(--muted)" font-size="9.5" font-family="monospace" text-anchor="middle">${it[1]}</text>`; });
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${inner}</svg>`;
+  document.getElementById('lab3').innerHTML=`이상치가 섞인 추정이면 어디든 — 직선부터 SLAM까지. 허프(투표)와 함께 <b>다수결로 잡음을 이기는</b> 대표 도구.`;
+})();
+</script>
+</body>
+</html>

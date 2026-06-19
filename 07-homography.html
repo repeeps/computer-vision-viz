@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>07 · 매칭과 호모그래피 — 컴퓨터비전, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 3 · 시점을 잇다 · CH 07</div>
+    <h1>매칭과 호모그래피</h1>
+    <p class="intro">두 사진을 잇는 첫걸음은 <b>"같은 점 찾기(매칭)"</b>예요. 각 특징의 <b>지문</b>을 비교해 가장 닮은 짝을 찾죠. 그렇게 짝지은 점들이 충분하면 — 한 사진을 다른 사진에 <b>딱 포개는 변환</b>을 풀 수 있어요. 그게 <b>호모그래피</b>: 평면을 평면으로 옮기는 사영 변환으로, 네 쌍의 점만 있으면 결정돼요. 파노라마(여러 장 이어붙이기)가 바로 이 원리예요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 같은 점 찾기</button>
+    <button data-s="1">01 · 네 점이면 변환 결정</button>
+    <button data-s="2">02 · 파노라마</button>
+    <button data-s="3">03 · 평면일 때만</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — Find the Same Point</span>
+    <h2>지문이 가장 닮은 짝을 잇는다 (+ 비율 검정)</h2>
+    <p class="lead">같은 장면을 다르게 찍은 두 사진이에요. 각 특징의 <b>지문(주변 패치)</b>을 비교해 가장 닮은 것끼리 이어요. 그런데 <b>비슷한 게 두 개</b>면 헷갈리죠. 그래서 "<b>가장 닮은 것 vs 두 번째</b>"가 충분히 차이 날 때만 믿어요(<b>비율 검정</b>). <span style="color:var(--good)">초록=확실</span>, <span style="color:var(--hot)">주황=애매(버림)</span>.</p>
+    <div class="ctl"><label><input type="checkbox" id="ratio0" checked> 비율 검정(애매한 매칭 거르기)</label></div>
+    <div class="scene" id="s0"></div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ 매칭엔 늘 <b>가짜 짝</b>이 섞여요. 비율 검정으로 줄이지만 완전치 않죠 — 그래서 다음다음 장 RANSAC이 필요해요.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Four Points Decide</span>
+    <h2>네 쌍이면 — 한 평면을 어디로든 옮긴다</h2>
+    <p class="lead">매칭된 점 <b>네 쌍</b>이면 호모그래피가 결정돼요. 오른쪽 <b>네 모서리를 끌어</b> 왼쪽 그림(소스)을 자유롭게 <b>비틀고 펼쳐</b> 보세요 — 평행하던 선이 한 점으로 모이는 <b>원근(사영) 변환</b>이에요. 책 표지를 비스듬히 찍은 걸 <b>정면으로 펴는</b>(rectify) 게 이 원리예요.</p>
+    <div class="ctl"><button class="btn" id="rect1">📖 정면으로 펴기</button> <button class="btn" id="persp1">📐 비스듬히</button> <button class="btn" id="rst1">↺ 리셋</button></div>
+    <div class="scene" id="s1"></div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 4쌍 → 8개 숫자(3×3 행렬, 마지막 1 고정)를 풀면 끝. 네 점만으로 평면 전체의 변환이 정해져요.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Panorama</span>
+    <h2>두 사진을 포개 파노라마로</h2>
+    <p class="lead">카메라를 <b>제자리에서 돌려</b> 두 장을 찍으면, 겹치는 영역의 매칭으로 호모그래피를 구해 <b>한 장에 포갤</b> 수 있어요. <b>겹침</b> 슬라이더로 두 번째 사진을 첫 번째 좌표계로 변환해 이어 붙이는 걸 보세요 — 경계가 자연스럽게 맞물려요.</p>
+    <div class="ctl"><label>두 번째 사진 회전</label><input type="range" id="rot2" min="-25" max="25" value="15"></div>
+    <div class="scene" id="s2"></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ 겹침 영역의 같은 점들이 정확히 포개지도록 변환을 맞춰요. 이게 휴대폰 파노라마의 핵심.</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — Only for Planes</span>
+    <h2>호모그래피의 조건 — 평면이거나, 제자리 회전</h2>
+    <p class="lead">호모그래피는 만능이 아니에요. <b>평면 장면</b>(벽·바닥·책)이거나 카메라가 <b>제자리에서 회전만</b> 할 때만 두 사진을 정확히 포개요. 카메라가 <b>옮겨가며</b> 입체(깊이 다른) 장면을 찍으면 — 가까운 것과 먼 것이 다르게 어긋나(시차) 한 변환으론 안 맞아요. 그게 오히려 <b>깊이 단서</b>가 되죠(PART 4). 그리고 매칭의 <b>가짜 짝</b> 문제는 다음 장에서.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 가짜 매칭을 걸러내고 변환을 강건하게 푸는 법. 다음 → <a href="08-ransac.html" style="color:var(--q);font-weight:700">CH 08 · RANSAC</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 매칭·호모그래피 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '07 · 호모그래피');
+VZ.setupStepper();
+const CV=VZ.CV, fmt=VZ.fmt, clamp=VZ.clamp;
+function gray(v){ const c=Math.round(clamp(v,0,1)*255); return `rgb(${c},${c},${c})`; }
+
+// ===== STEP 0: feature matching + ratio test =====
+(function(){ // 두 이미지: 여러 특징(작은 밝은 블롭, 일부는 모양 비슷). B는 평행이동.
+  const W=150,H=130; const featsA=[[30,30,'A'],[110,30,'B'],[40,95,'C'],[100,95,'B2'],[70,60,'D']];
+  // 지문: 종류 벡터(여기선 모양 id로 흉내 — B와 B2는 닮음)
+  const desc={A:[1,0,0,0],B:[0,1,0,0.1],C:[0,0,1,0],B2:[0,1,0,0.1],D:[0.2,0,0,1]}; // B·B2 지문 동일 → 애매
+  const shift=[18,10];
+  const featsB=featsA.map(([x,y,id])=>[x+shift[0],y+shift[1],id]);
+  let ratio=true;
+  function dist(a,b){ let s=0; for(let i=0;i<4;i++)s+=(a[i]-b[i])**2; return Math.sqrt(s); }
+  function render(){ const ox2=W+30;
+    let s='';
+    // 두 패널 배경
+    s+=`<rect x="0" y="0" width="${W}" height="${H}" fill="#0c1020"/><rect x="${ox2}" y="0" width="${W}" height="${H}" fill="#0c1020"/>`;
+    featsA.forEach(([x,y,id])=>s+=`<circle cx="${x}" cy="${y}" r="6" fill="var(--q)"/>`);
+    featsB.forEach(([x,y,id])=>s+=`<circle cx="${x+ox2}" cy="${y}" r="6" fill="var(--q)"/>`);
+    // 매칭: A의 각 특징 → B에서 지문 최근접 + 비율
+    let good=0,bad=0;
+    featsA.forEach(([ax,ay,aid])=>{ const da=desc[aid];
+      let d1=1e9,d2=1e9,best=-1; featsB.forEach(([bx,by,bid],j)=>{ const d=dist(da,desc[bid]); if(d<d1){d2=d1;d1=d;best=j;}else if(d<d2)d2=d; });
+      const conf = d1 < 0.8*d2; // 비율 검정
+      if(ratio && !conf){ bad++; }
+      const show = !ratio || conf;
+      const [bx,by]=featsB[best]; const col=conf?'var(--good)':'var(--hot)';
+      if(!ratio || true){ s+=`<line x1="${ax}" y1="${ay}" x2="${bx+ox2}" y2="${by}" stroke="${col}" stroke-width="${conf?2:1.4}" opacity="${(ratio&&!conf)?0.35:0.95}" stroke-dasharray="${conf?'':'4 3'}"/>`; }
+      if(conf)good++; });
+    s+=`<text x="${W/2}" y="${H+18}" fill="var(--muted)" font-size="11" font-family="monospace" text-anchor="middle">사진 A</text><text x="${ox2+W/2}" y="${H+18}" fill="var(--muted)" font-size="11" font-family="monospace" text-anchor="middle">사진 B</text>`;
+    document.getElementById('s0').innerHTML=`<svg viewBox="0 0 ${ox2+W} ${H+26}" width="100%">${s}</svg>`;
+    document.getElementById('lab0').innerHTML= ratio?`확실한 매칭 <b style="color:var(--good)">${good}</b>개 · 애매해서 버린 것 <b style="color:var(--hot)">${bad}</b>개(B·B2가 닮아 헷갈림). 비율 검정이 가짜를 줄여요.`:`비율 검정 끄면 닮은 B·B2 때문에 <b style="color:var(--hot)">가짜 매칭</b>도 그어져요(주황 점선).`; }
+  document.getElementById('ratio0').addEventListener('change',e=>{ratio=e.target.checked;render();}); render();
+})();
+
+// 소스 이미지(인식 가능한 비대칭 무늬): 격자 + 모서리 마커 + 대각
+function sourceImg(){ return CV.makeImg(16,16,(x,y)=>{ let v=0.25; if(x%4===0||y%4===0)v=0.5; if(x<3&&y<3)v=0.95; if(x>12&&y<3)v=0.1; if(x<3&&y>12)v=0.7; if(Math.abs(x-y)<1.2)v=0.85; return v; }); }
+// 워핑 렌더: 소스 → dstQuad(4점), 출력 canvasW×H. 역매핑+이중선형.
+function warpSVG(src, quad, W, H, cs){ const sc=[[0,0],[src.w,0],[src.w,src.h],[0,src.h]];
+  const Hinv=CV.homography(quad, sc); let s='';
+  for(let y=0;y<H;y+=cs)for(let x=0;x<W;x+=cs){ const p=CV.applyH(Hinv,[x+cs/2,y+cs/2]); if(p[0]<0||p[1]<0||p[0]>=src.w||p[1]>=src.h)continue;
+    const v=CV.imSample(src,p[0]-0.5,p[1]-0.5); s+=`<rect x="${x}" y="${y}" width="${cs+0.6}" height="${cs+0.6}" fill="${gray(v)}"/>`; }
+  return s; }
+
+// ===== STEP 1: 4-corner homography warp =====
+(function(){ const src=sourceImg(); const W=300,H=240; let quad=[[40,40],[250,30],[270,210],[30,200]]; let drag=-1;
+  function render(){ const cs=4; let s=warpSVG(src,quad,W,H,cs);
+    // 사각형 외곽 + 핸들
+    let d=''; quad.forEach((p,i)=>d+=(i?'L':'M')+p[0]+' '+p[1]+' '); s+=`<path d="${d}Z" fill="none" stroke="var(--q)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    quad.forEach((p,i)=>s+=`<circle cx="${p[0]}" cy="${p[1]}" r="7" fill="${i===drag?'var(--hot)':'var(--good)'}" stroke="#fff" stroke-width="1.5"/>`);
+    document.getElementById('s1').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+    document.getElementById('lab1').innerHTML=`네 모서리를 끌어 평면을 비틀어요. 평행선이 한 점으로 모이면 <b>원근감</b>이 생기죠 — 이게 사영 변환.`; }
+  const el=document.getElementById('s1');
+  function pos(e){ const sv=el.querySelector('svg'); const r=sv.getBoundingClientRect(); return [(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H]; }
+  el.addEventListener('pointerdown',e=>{ const p=pos(e); drag=-1; quad.forEach((q,i)=>{ if(Math.hypot(q[0]-p[0],q[1]-p[1])<14)drag=i; }); if(drag>=0)render(); });
+  el.addEventListener('pointermove',e=>{ if(drag<0)return; const p=pos(e); quad[drag]=[clamp(p[0],6,W-6),clamp(p[1],6,H-6)]; render(); });
+  const up=()=>{drag=-1;render();}; el.addEventListener('pointerup',up); el.addEventListener('pointerleave',up);
+  document.getElementById('rect1').onclick=()=>{ quad=[[60,40],[240,40],[240,200],[60,200]]; render(); };
+  document.getElementById('persp1').onclick=()=>{ quad=[[90,50],[210,40],[270,210],[30,200]]; render(); };
+  document.getElementById('rst1').onclick=()=>{ quad=[[40,40],[250,30],[270,210],[30,200]]; render(); };
+  render();
+})();
+
+// ===== STEP 2: panorama (stitch second image rotated into first frame) =====
+(function(){ const src=sourceImg(); let rot=15;
+  function render(){ const W=340,H=200; const a=rot*Math.PI/180;
+    // 첫 사진: 왼쪽에 정면 배치
+    const q1=[[20,40],[150,40],[150,170],[20,170]];
+    // 둘째 사진: 첫 좌표계로 회전 변환되어 오른쪽에 겹쳐 배치(겹침 영역 공유)
+    const cx=150,cy=105; function rotP(p){ const dx=p[0]-cx,dy=p[1]-cy; return [cx+dx*Math.cos(a)-dy*Math.sin(a), cy+dx*Math.sin(a)+dy*Math.cos(a)]; }
+    const q2=[[120,40],[250,40],[250,170],[120,170]].map(rotP);
+    let s=warpSVG(src,q1,W,H,4);
+    // 둘째는 다른 소스 무늬(오른쪽 이어지는) — 같은 src를 약간 다르게
+    s+=warpSVG(src,q2,W,H,4);
+    // 외곽
+    [q1,q2].forEach((q,i)=>{ let d='';q.forEach((p,k)=>d+=(k?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)+' '); s+=`<path d="${d}Z" fill="none" stroke="${i?'var(--hot)':'var(--q)'}" stroke-width="1.5" opacity=".7"/>`; });
+    s+=`<text x="85" y="190" fill="var(--q)" font-size="11" font-family="monospace" text-anchor="middle">사진 1</text><text x="210" y="190" fill="var(--hot)" font-size="11" font-family="monospace" text-anchor="middle">사진 2(변환됨)</text>`;
+    document.getElementById('s2').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+    document.getElementById('lab2').innerHTML=`두 번째 사진을 <b>${rot}°</b> 회전 보정해 첫 사진 좌표계로 포갰어요. 겹침 영역이 맞물리면 한 장의 넓은 파노라마가 돼요.`; }
+  document.getElementById('rot2').addEventListener('input',e=>{rot=+e.target.value;render();}); render();
+})();
+
+// ===== STEP 3: homography fails for 3D parallax =====
+(function(){ const W=360,H=180;
+  // 가까운 점/먼 점이 카메라 이동시 다르게 움직임 → 한 변환으로 못 맞춤
+  let inner='';
+  inner+=`<text x="90" y="20" fill="var(--good)" font-size="11" font-family="monospace" text-anchor="middle">평면/제자리회전 ✓</text>`;
+  inner+=`<text x="270" y="20" fill="var(--hot)" font-size="11" font-family="monospace" text-anchor="middle">카메라 이동 + 입체 ✗</text>`;
+  // 왼쪽: 평면 위 점들이 한 변환으로 정렬
+  for(let i=0;i<5;i++){ const x=30+i*30; inner+=`<circle cx="${x}" cy="70" r="4" fill="var(--q)"/><circle cx="${x+8}" cy="110" r="4" fill="var(--good)"/><line x1="${x}" y1="70" x2="${x+8}" y2="110" stroke="var(--good)" stroke-width="1" opacity=".5"/>`; }
+  inner+=`<text x="90" y="150" fill="var(--muted)" font-size="10" font-family="monospace" text-anchor="middle">모두 같은 이동 → 한 변환 OK</text>`;
+  // 오른쪽: 가까운 점은 많이, 먼 점은 적게 이동(시차)
+  const near=[[210,60],[250,60]], far=[[300,60],[330,60]];
+  near.forEach(p=>{ inner+=`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(--q)"/><circle cx="${p[0]+22}" cy="${p[1]+45}" r="4" fill="var(--hot)"/><line x1="${p[0]}" y1="${p[1]}" x2="${p[0]+22}" y2="${p[1]+45}" stroke="var(--hot)" stroke-width="1.5"/>`; });
+  far.forEach(p=>{ inner+=`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(--q)"/><circle cx="${p[0]+6}" cy="${p[1]+45}" r="4" fill="var(--hot)"/><line x1="${p[0]}" y1="${p[1]}" x2="${p[0]+6}" y2="${p[1]+45}" stroke="var(--hot)" stroke-width="1.5"/>`; });
+  inner+=`<text x="270" y="150" fill="var(--muted)" font-size="10" font-family="monospace" text-anchor="middle">가까운 점 多·먼 점 少 → 한 변환 ✗</text>`;
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${inner}</svg>`;
+  document.getElementById('lab3').innerHTML=`카메라가 옮겨가면 <b>가까운 점이 더 많이 움직여요</b>(시차). 한 평면 변환으론 다 못 맞추죠 — 그 어긋남이 곧 깊이 정보(PART 4).`;
+})();
+</script>
+</body>
+</html>
