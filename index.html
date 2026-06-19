@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>컴퓨터비전·인식, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .hero{text-align:center; padding:30px 0 10px;}
+  .hero .tag{font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:.25em; text-transform:uppercase; color:var(--q);}
+  .hero h1{font-size:clamp(30px,6vw,52px); font-weight:800; letter-spacing:-.03em; margin:14px 0 12px; line-height:1.05;
+    background:linear-gradient(100deg,#fff,#9bb6ff 55%,var(--v)); -webkit-background-clip:text; background-clip:text; color:transparent;}
+  .hero p{color:var(--muted); max-width:680px; margin:0 auto; font-size:16px;}
+  .seclabel{font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:.18em; text-transform:uppercase;
+    color:var(--muted); margin:46px 0 16px; padding-bottom:8px; border-bottom:1px solid var(--line);}
+  .cards{display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:16px;}
+  .ccard{display:block; text-decoration:none; background:var(--panel); border:1px solid var(--line); border-radius:18px;
+    padding:22px; transition:.22s; position:relative; overflow:hidden;}
+  .ccard::before{content:''; position:absolute; inset:0 auto 0 0; width:4px; background:var(--accent,var(--q)); opacity:.8;}
+  .ccard:hover{transform:translateY(-4px); border-color:var(--accent,var(--q)); box-shadow:0 14px 36px rgba(0,0,0,.35);}
+  .ccard .num{font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--accent,var(--q)); font-weight:700;}
+  .ccard h3{margin:8px 0 8px; font-size:19px; color:var(--ink); letter-spacing:-.01em;}
+  .ccard p{margin:0; font-size:13.5px; color:var(--muted); line-height:1.6;}
+  .ccard .chips{margin-top:14px; display:flex; gap:6px; flex-wrap:wrap;}
+  .ccard .chip{font-family:'JetBrains Mono',monospace; font-size:10px; padding:3px 8px; border-radius:6px;
+    background:var(--panel-2); border:1px solid var(--line); color:var(--muted);}
+  .foot{margin-top:60px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div class="tag">Computer Vision, 눈으로 보기</div>
+    <h1>컴퓨터비전·인식, 눈으로 보기</h1>
+    <p>카메라가 찍은 <b>한 장의 사진은 3D 세상의 깊이를 잃어버려요</b>. 그 잃어버린 3D를 <b>픽셀에서부터 되찾는 여정</b> — 필터·엣지·특징·매칭·스테레오·옵티컬플로우를, 수식 대신 <b>작은 이미지를 직접 만지고 점을 찍어보며</b> 익히는 0번 입문 + 14챕터.</p>
+  </div>
+
+  <a href="00-intro.html" style="display:block;text-decoration:none;margin:8px 0 4px;padding:18px 22px;border-radius:16px;background:linear-gradient(100deg,rgba(251,191,36,.12),rgba(55,189,248,.08));border:1px solid var(--hot);transition:.2s">
+    <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--hot);font-weight:700">👋 처음이세요?</div>
+    <div style="font-size:18px;font-weight:800;color:var(--ink);margin:6px 0 4px">0번 — 로봇은 어떻게 보는가 (수식 없는 5분 입문)</div>
+    <div style="font-size:13.5px;color:var(--muted)">3D를 2D로 찍는 순간 깊이가 사라져요. 이 코스가 그걸 되찾는 여정이라는 큰 그림과, 픽셀→특징→3D로 이어지는 코스 지도를. →</div>
+  </a>
+  <p class="note" style="margin:6px 2px 0;color:var(--faint);font-size:13px">📚 처음이라면 <b>0번부터 순서대로</b>. 수식·기호는 <b>몰라도 돼요</b> — 작은 이미지가 필터로 바뀌고 점들이 3D로 솟는 걸 직접 보며 익혀요. 척추는 <b>SIFT(05)→매칭(07)→RANSAC(08)→핀홀(10)→에피폴라(12)→비주얼오도메트리(13)</b>. <b>변환·추정 트랙</b>과 "보다→어디 있나→어디로"로 이어져요.</p>
+
+  <div class="seclabel">PART 1 · 이미지는 숫자다</div>
+  <div class="cards">
+    <a class="ccard" href="01-pixels.html"><div class="num">01</div><h3>픽셀: 빛을 숫자로</h3><p>사진을 확대하면 숫자판. 색은 R·G·B 세 장, 히스토그램은 밝기 인구조사.</p><div class="chips"><span class="chip">pixel</span><span class="chip">histogram</span></div></a>
+    <a class="ccard" href="02-convolution.html"><div class="num">02</div><h3>컨볼루션: 도장 찍기</h3><p>작은 커널을 미끄러뜨려 블러↔샤픈. 모든 필터는 같은 슬라이딩 연산, 무늬만 다르다.</p><div class="chips"><span class="chip">kernel</span><span class="chip">blur</span></div></a>
+    <a class="ccard" href="03-edges.html"><div class="num">03</div><h3>엣지와 그래디언트</h3><p>밝기가 급변하는 곳이 엣지. Sobel로 기울기, 임계값으로 깔끔한 선.</p><div class="chips"><span class="chip">Sobel</span><span class="chip">Canny</span></div></a>
+  </div>
+
+  <div class="seclabel">PART 2 · 무엇을 붙잡을까</div>
+  <div class="cards">
+    <a class="ccard" href="04-corners.html"><div class="num">04</div><h3>코너: 변하지 않는 닻</h3><p>두 방향 다 변하는 모서리만이 다시 봐도 정확히 짚힌다(Harris).</p><div class="chips"><span class="chip">Harris</span></div></a>
+    <a class="ccard" href="05-sift.html"><div class="num">05</div><h3>SIFT: 크기가 변해도 알아보는 지문</h3><p>여러 크기로 보는 피라미드 + 방향 지문으로 조명·회전·크기에 강한 특징.</p><div class="chips"><span class="chip">scale</span><span class="chip">SIFT</span></div></a>
+    <a class="ccard" href="06-hough.html"><div class="num">06</div><h3>허프 변환: 점들의 투표</h3><p>흩어진 엣지 점들이 투표해 직선·원을 찾아낸다.</p><div class="chips"><span class="chip">Hough</span></div></a>
+  </div>
+
+  <div class="seclabel">PART 3 · 시점을 잇다</div>
+  <div class="cards">
+    <a class="ccard" href="07-homography.html"><div class="num">07</div><h3>매칭과 호모그래피</h3><p>두 사진의 같은 점을 잇고, 평면 변환으로 이어 붙인다(파노라마).</p><div class="chips"><span class="chip">match</span><span class="chip">panorama</span></div></a>
+    <a class="ccard" href="08-ransac.html"><div class="num">08</div><h3>RANSAC: 틀린 점은 무시하기</h3><p>가짜 매칭(이상치)을 솎아내고, 가장 많이 동의하는 모델을 택한다.</p><div class="chips"><span class="chip">RANSAC</span></div></a>
+    <a class="ccard" href="09-optical-flow.html"><div class="num">09</div><h3>옵티컬플로우: 시간으로 잇다</h3><p>프레임 사이 픽셀의 흐름. 작은 창으로는 방향을 모른다 — 조리개 문제.</p><div class="chips"><span class="chip">flow</span></div></a>
+  </div>
+
+  <div class="seclabel">PART 4 · 3D를 되찾다</div>
+  <div class="cards">
+    <a class="ccard" href="10-pinhole.html"><div class="num">10</div><h3>핀홀 카메라: 3D가 납작해지는 곳</h3><p>3D가 2D로 찍히며 깊이가 사라진다. 초점거리·왜곡·캘리브레이션.</p><div class="chips"><span class="chip">projection</span></div></a>
+    <a class="ccard" href="11-stereo.html"><div class="num">11</div><h3>스테레오와 시차: 깊이의 부활</h3><p>두 눈의 어긋남(시차)이 거리를 준다 — 가까울수록 크게.</p><div class="chips"><span class="chip">disparity</span></div></a>
+    <a class="ccard" href="12-epipolar.html"><div class="num">12</div><h3>에피폴라와 삼각측량</h3><p>대응점은 반드시 한 줄 위에. 두 광선의 교차로 3D 점을 복원한다.</p><div class="chips"><span class="chip">epipolar</span></div></a>
+  </div>
+
+  <div class="seclabel">PART 5 · 여정의 끝</div>
+  <div class="cards">
+    <a class="ccard" href="13-vo.html"><div class="num">13</div><h3>비주얼 오도메트리 / SfM</h3><p>특징의 흐름으로 카메라 경로와 3D를 동시에 복원 — SLAM의 '눈'.</p><div class="chips"><span class="chip">VO</span><span class="chip">SfM</span></div></a>
+    <a class="ccard" href="14-beyond.html"><div class="num">14</div><h3>너머에는 — 인식과 그 다음</h3><p>검출·분할은 블랙박스로 소비, 그리고 추정·계획으로 넘긴다.</p><div class="chips"><span class="chip">→추정</span></div></a>
+  </div>
+
+  <p class="foot" style="margin-top:30px">// 컴퓨터비전 핵심을 직접 만든 비영리 인터랙티브 학습 자료 · 모든 필터·특징·기하는 브라우저에서 실시간 계산</p>
+</div>
+
+<script>
+(function(){
+  const PAL=['var(--hot)','var(--q)','var(--v)','var(--good)','var(--pink)','var(--blue)'];
+  document.querySelectorAll('a.ccard').forEach((a,i)=>{ a.style.setProperty('--accent', PAL[i%PAL.length]); });
+})();
+</script>
+</body>
+</html>

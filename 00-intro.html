@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>0번 입문 · 컴퓨터비전, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .uc{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:6px 0 4px;}
+  .uc .u{background:var(--panel-2); border:1px solid var(--line); border-radius:13px; padding:14px;}
+  .uc .u .e{font-size:24px;} .uc .u h4{margin:6px 0 5px; font-size:14px;} .uc .u p{margin:0; font-size:12.5px; color:var(--muted); line-height:1.55;}
+  .cmap{display:flex; flex-direction:column; gap:8px; margin-top:6px;}
+  .cmap a{display:flex; gap:12px; align-items:center; text-decoration:none; background:var(--panel-2); border:1px solid var(--line);
+    border-left:3px solid var(--accent,var(--q)); border-radius:11px; padding:11px 14px; transition:.15s;}
+  .cmap a:hover{transform:translateX(3px); border-color:var(--accent,var(--q));}
+  .cmap .n{font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--accent,var(--q)); font-weight:700; min-width:64px;}
+  .cmap .t{color:var(--ink); font-size:14px; font-weight:700;} .cmap .d{color:var(--muted); font-size:12.5px;}
+  .scene{cursor:grab;} .big{font-family:'JetBrains Mono',monospace; font-size:15px; color:var(--ink); margin:8px 2px 0;}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:14px;} @media(max-width:680px){.two{grid-template-columns:1fr;}}
+  .two .cap{font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted); text-align:center; margin:0 0 4px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">시작하기 전에 · 5분 입문</div>
+    <h1>로봇은 어떻게 보는가</h1>
+    <p class="intro">로봇의 눈은 카메라예요. 그런데 카메라가 3D 세상을 사진 한 장으로 찍는 순간, <b>가장 중요한 정보 하나가 사라져요 — 깊이(얼마나 멀리 있나)</b>예요. 사진 속 점이 <b>코앞의 작은 것</b>인지 <b>멀리 있는 큰 것</b>인지, 한 장으론 알 수 없죠. 컴퓨터비전은 이 <b>잃어버린 3D를 픽셀에서부터 되찾는 기술</b>이에요. 이 코스가 그 여정입니다.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 깊이가 사라진다</button>
+    <button data-s="1">01 · 픽셀에서 특징으로</button>
+    <button data-s="2">02 · 두 눈이면 되찾는다</button>
+    <button data-s="3">03 · 코스 지도</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — Depth Is Lost</span>
+    <h2>한 장의 사진은 "거리"를 버린다</h2>
+    <p class="lead">옆에서 본 그림이에요. <span style="color:var(--good)">카메라</span>가 점 하나를 보면, 그 점은 <b>하나의 광선</b> 위 어디에 있어도 <b>똑같은 픽셀</b>에 찍혀요. <b>점을 광선을 따라 끌어</b>(앞뒤로) 보세요 — 3D에서는 멀어졌다 가까워졌다 하는데, 오른쪽 <b>사진 속 위치는 꼼짝 안 해요</b>. 깊이가 사라진 거예요.</p>
+    <div class="two">
+      <div><p class="cap">옆에서 본 3D (점을 끄세요)</p><div class="scene" id="s0a"></div></div>
+      <div><p class="cap">카메라가 찍은 사진(1D)</p><div class="scene" id="s0b"></div></div>
+    </div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ 3D(X,Y,Z)가 2D(픽셀)로 <b>납작</b>해지며 Z(깊이)가 날아가요. 그래서 "되찾기"가 이 코스의 큰 주제예요.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — From Pixels to Features</span>
+    <h2>되찾는 첫 단계 — 픽셀에서 "단서"를 뽑는다</h2>
+    <p class="lead">3D를 되찾으려면 먼저 사진에서 <b>쓸 만한 단서</b>를 뽑아야 해요. <b>다음</b>을 누르며 파이프라인을 따라가 보세요 — <b>픽셀(숫자판)</b> → <b>엣지(밝기 변화)</b> → <b>코너(다시 봐도 알아볼 점)</b> → 이 점들이 두 사진을 잇고 3D를 복원할 <b>닻</b>이 돼요.</p>
+    <div class="row" style="margin:8px 0"><button class="btn play" id="next1">▶ 다음 단계</button> <button class="btn" id="rst1">↺ 처음</button></div>
+    <div class="scene" id="s1"></div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 엣지·코너·특징은 사실 <b>3D 구조가 2D에 남긴 흔적</b>이에요. 그 흔적을 읽어 거꾸로 3D를 추적하죠.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Two Eyes Bring It Back</span>
+    <h2>두 시점이면 — 깊이가 되살아난다</h2>
+    <p class="lead">한 장으론 광선만 알았죠. 그런데 <b>다른 위치에서 한 장 더</b> 찍으면? 두 카메라가 각자 <b>광선</b>을 쏘고, 그 <b>두 광선이 만나는 단 한 점</b>이 진짜 3D 위치예요(삼각측량). <b>점을 끌어</b> 보세요 — 이번엔 두 사진 속 위치가 <b>서로 다르게</b> 움직이고, 그 차이가 거리를 알려줘요.</p>
+    <div class="scene" id="s2"></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ "두 시점의 어긋남 = 깊이"가 스테레오의 핵심(11·12장). 한 대로 움직이며 찍어도 같은 원리(13장 비주얼 오도메트리)예요.</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — Course Map</span>
+    <h2>코스 지도 — 14챕터</h2>
+    <p class="lead">픽셀을 다루는 법 → 특징을 뽑는 법 → 두 사진을 잇는 법 → 3D를 되찾는 법 → 움직임으로. 아래는 <b>핵심 흐름</b>이고 전체 14챕터는 <a href="index.html" style="color:var(--q)">목차</a>에 있어요.</p>
+    <div class="cmap" id="cmap"></div>
+    <p class="note" style="margin-top:14px">→ 준비됐으면 <a href="01-pixels.html" style="color:var(--q);font-weight:700">CH 01 · 픽셀: 빛을 숫자로</a>부터! <span style="color:var(--faint)">(되찾은 3D는 추정[어디 있나]·계획[어디로] 트랙으로 이어져요)</span></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 투영·삼각측량 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '0번 · 입문');
+VZ.setupStepper();
+const clamp=VZ.clamp, fmt=VZ.fmt;
+// 옆에서 본 좌표: 화면 px. 카메라 핀홀 at (CAM), 이미지 평면 x = IMGX(세로선). 점 P=(px,py).
+const W0=300,H0=240, CAMX=40, CAMY=120, IMGX=95; // 카메라 오른쪽으로 봄(+x)
+function svgWrap(w,h,inner,label){ return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="background:var(--panel-2);border:1px solid var(--line);border-radius:12px;display:block">${inner}${label?`<text x="8" y="16" fill="var(--faint)" font-size="11" font-family="monospace">${label}</text>`:''}</svg>`; }
+
+// ===== STEP 0: depth lost (side view + 1D image) =====
+(function(){ let P=[210,80]; // 3D 점(옆에서 본 X=깊이, Y=높이)
+  // 광선: 카메라(CAMX,CAMY) → P. 이미지평면 x=IMGX 와의 교점 v(세로좌표)
+  function proj(p){ const t=(IMGX-CAMX)/(p[0]-CAMX); return CAMY + t*(p[1]-CAMY); }
+  function render(){ const v=proj(P);
+    // 옆에서 본 그림
+    let a=`<line x1="${IMGX}" y1="20" x2="${IMGX}" y2="${H0-20}" stroke="var(--q)" stroke-width="2"/>`;
+    a+=`<text x="${IMGX+4}" y="32" fill="var(--q)" font-size="10" font-family="monospace">이미지면</text>`;
+    a+=`<line x1="${CAMX}" y1="${CAMY}" x2="${P[0]}" y2="${P[1]}" stroke="var(--hot)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    // 광선 연장(점 너머도 같은 광선)
+    a+=`<line x1="${P[0]}" y1="${P[1]}" x2="${CAMX+(P[0]-CAMX)*2.2}" y2="${CAMY+(P[1]-CAMY)*2.2}" stroke="var(--hot)" stroke-width="1" stroke-dasharray="2 4" opacity=".4"/>`;
+    a+=`<circle cx="${CAMX}" cy="${CAMY}" r="7" fill="var(--good)"/><text x="${CAMX-6}" y="${CAMY+22}" fill="var(--good)" font-size="10" font-family="monospace">카메라</text>`;
+    a+=`<circle cx="${IMGX}" cy="${v}" r="4" fill="var(--v)"/>`; // 이미지면 교점
+    a+=`<circle cx="${P[0]}" cy="${P[1]}" r="8" fill="var(--hot)" stroke="#fff" stroke-width="1.5"/>`;
+    document.getElementById('s0a').innerHTML=svgWrap(W0,H0,a,'3D (옆모습)');
+    // 사진(1D 세로 띠): 교점 v 만 표시
+    let b=`<rect x="40" y="20" width="30" height="${H0-40}" fill="var(--bg)" stroke="var(--q)" stroke-width="1.5" rx="3"/>`;
+    b+=`<circle cx="55" cy="${v}" r="6" fill="var(--v)"/>`;
+    b+=`<text x="78" y="${H0/2}" fill="var(--muted)" font-size="11" font-family="monospace">점은 여기</text>`;
+    b+=`<text x="78" y="${H0/2+16}" fill="var(--faint)" font-size="11" font-family="monospace">하나뿐</text>`;
+    document.getElementById('s0b').innerHTML=svgWrap(150,H0,b,'사진');
+    document.getElementById('lab0').innerHTML=`점의 깊이(카메라로부터 거리) ≈ <b>${fmt((P[0]-CAMX)/10,1)}</b> — 끌어서 바꿔도 <b style="color:var(--v)">사진 속 점은 제자리</b>. 거리를 알 수 없어요.`; }
+  const el=document.getElementById('s0a'); let drag=false;
+  function px(e){ const sv=el.querySelector('svg'); if(!sv)return null; const r=sv.getBoundingClientRect(); return [(e.clientX-r.left)/r.width*W0, (e.clientY-r.top)/r.height*H0]; }
+  function set(e){ const p=px(e); if(p){ // 광선 위로 구속하지 않고 자유 이동하되 카메라 앞(x>IMGX)만
+    P=[clamp(p[0],IMGX+15,W0-10), clamp(p[1],25,H0-25)]; render(); } }
+  el.addEventListener('pointerdown',e=>{drag=true;set(e);}); el.addEventListener('pointermove',e=>{if(drag)set(e);});
+  const up=()=>drag=false; el.addEventListener('pointerup',up); el.addEventListener('pointerleave',up); render();
+})();
+
+// ===== STEP 1: pixels → edges → corners pipeline =====
+(function(){ const stages=['픽셀','엣지','코너','매칭의 닻']; let s=0;
+  const W=420,H=180;
+  function render(){ let inner='';
+    const labels=['원본 이미지(숫자판)','밝기 변화 = 엣지','두 방향 변화 = 코너','3D 복원의 닻'];
+    // 4개 미니 패널 가로 배치, 현재 단계까지 강조
+    const pw=96, gap=12, x0=14;
+    for(let i=0;i<4;i++){ const x=x0+i*(pw+gap); const on=i<=s; const op=on?1:0.25;
+      inner+=`<g opacity="${op}">`;
+      // 공통: 작은 6x6 격자
+      const cell=12, gx=x+8, gy=40;
+      if(i===0){ // 픽셀: 그라데이션 숫자판
+        for(let r=0;r<6;r++)for(let c=0;c<6;c++){ const v=0.2+0.6*((r+c)/10); inner+=`<rect x="${gx+c*cell}" y="${gy+r*cell}" width="${cell-1}" height="${cell-1}" fill="rgb(${v*255|0},${v*255|0},${v*255|0})"/>`; }
+      } else if(i===1){ // 엣지: 대각 경계선
+        for(let r=0;r<6;r++)for(let c=0;c<6;c++){ const e=(c===r||c===r+1)?1:0.08; inner+=`<rect x="${gx+c*cell}" y="${gy+r*cell}" width="${cell-1}" height="${cell-1}" fill="rgb(${e*120|0},${e*180|0},${e*255|0})"/>`; }
+      } else if(i===2){ // 코너: 한 점 강조
+        for(let r=0;r<6;r++)for(let c=0;c<6;c++) inner+=`<rect x="${gx+c*cell}" y="${gy+r*cell}" width="${cell-1}" height="${cell-1}" fill="rgba(123,156,255,.10)"/>`;
+        inner+=`<circle cx="${gx+3*cell}" cy="${gy+3*cell}" r="6" fill="none" stroke="var(--hot)" stroke-width="2"/>`;
+      } else { // 매칭의 닻: 두 작은 이미지 + 잇는 선
+        inner+=`<rect x="${gx}" y="${gy}" width="32" height="32" fill="rgba(123,156,255,.12)" stroke="var(--line)"/><rect x="${gx+40}" y="${gy+10}" width="32" height="32" fill="rgba(123,156,255,.12)" stroke="var(--line)"/>`;
+        inner+=`<circle cx="${gx+10}" cy="${gy+10}" r="3" fill="var(--hot)"/><circle cx="${gx+50}" cy="${gy+20}" r="3" fill="var(--hot)"/><line x1="${gx+10}" y1="${gy+10}" x2="${gx+50}" y2="${gy+20}" stroke="var(--good)" stroke-width="1.5"/>`;
+      }
+      inner+=`<text x="${x+pw/2}" y="28" fill="${on?'var(--ink)':'var(--faint)'}" font-size="11" font-family="monospace" text-anchor="middle">${stages[i]}</text>`;
+      inner+=`<text x="${x+pw/2}" y="${H-14}" fill="var(--muted)" font-size="9.5" font-family="monospace" text-anchor="middle">${labels[i]}</text>`;
+      inner+=`</g>`;
+      if(i<3){ const ax=x+pw+1; inner+=`<text x="${ax}" y="${gy+38}" fill="var(--q)" font-size="14" text-anchor="middle">→</text>`; }
+    }
+    document.getElementById('s1').innerHTML=svgWrap(W,H,inner);
+    document.getElementById('lab1').innerHTML= s>=3?`픽셀 → 엣지 → 코너 → <b>매칭의 닻</b>. 이 닻들이 두 사진을 잇고 3D를 복원해요.`:`단계 ${s+1}/4 — <b>${stages[s]}</b>. "다음 단계"를 눌러 진행.`; }
+  document.getElementById('next1').onclick=()=>{ s=Math.min(s+1,3); render(); };
+  document.getElementById('rst1').onclick=()=>{ s=0; render(); }; render();
+})();
+
+// ===== STEP 2: two views recover depth =====
+(function(){ let P=[200,90]; const W=320,H=240; const C1=[40,180], C2=[40,60], IMG=95;
+  function proj(cam,p){ const t=(IMG-cam[0])/(p[0]-cam[0]); return cam[1]+t*(p[1]-cam[1]); }
+  function render(){ const v1=proj(C1,P), v2=proj(C2,P);
+    let a=`<line x1="${IMG}" y1="20" x2="${IMG}" y2="${H-20}" stroke="var(--q)" stroke-width="2"/>`;
+    a+=`<line x1="${C1[0]}" y1="${C1[1]}" x2="${P[0]}" y2="${P[1]}" stroke="var(--good)" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+    a+=`<line x1="${C2[0]}" y1="${C2[1]}" x2="${P[0]}" y2="${P[1]}" stroke="var(--hot)" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+    a+=`<circle cx="${C1[0]}" cy="${C1[1]}" r="6" fill="var(--good)"/><circle cx="${C2[0]}" cy="${C2[1]}" r="6" fill="var(--hot)"/>`;
+    a+=`<text x="${C1[0]+10}" y="${C1[1]+4}" fill="var(--good)" font-size="10" font-family="monospace">눈1</text>`;
+    a+=`<text x="${C2[0]+10}" y="${C2[1]+4}" fill="var(--hot)" font-size="10" font-family="monospace">눈2</text>`;
+    a+=`<circle cx="${IMG}" cy="${v1}" r="3.5" fill="var(--good)"/><circle cx="${IMG}" cy="${v2}" r="3.5" fill="var(--hot)"/>`;
+    a+=`<circle cx="${P[0]}" cy="${P[1]}" r="8" fill="var(--v)" stroke="#fff" stroke-width="1.5"/>`;
+    document.getElementById('s2').innerHTML=svgWrap(W,H,a,'두 눈 = 삼각측량');
+    const disp=Math.abs(v1-v2); const depth=(P[0]-IMG)/10;
+    document.getElementById('lab2').innerHTML=`두 사진 속 위치 차이(시차) <b style="color:var(--v)">${fmt(disp,0)}px</b> · 복원된 깊이 <b>${fmt(depth,1)}</b> — 점을 멀리 끌면 시차가 <b>줄고</b>, 가까이 끌면 <b>커져요</b>.`; }
+  const el=document.getElementById('s2'); let drag=false;
+  function px(e){ const sv=el.querySelector('svg'); if(!sv)return null; const r=sv.getBoundingClientRect(); return [(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H]; }
+  function set(e){ const p=px(e); if(p){ P=[clamp(p[0],IMG+25,W-10),clamp(p[1],30,H-30)]; render(); } }
+  el.addEventListener('pointerdown',e=>{drag=true;set(e);}); el.addEventListener('pointermove',e=>{if(drag)set(e);});
+  const up=()=>drag=false; el.addEventListener('pointerup',up); el.addEventListener('pointerleave',up); render();
+})();
+
+// ===== STEP 3: course map =====
+(function(){ const chs=[['01','픽셀: 빛을 숫자로','pixels'],['03','엣지와 그래디언트','edges'],['05','SIFT 특징 지문','sift'],['08','RANSAC','ransac'],['11','스테레오·시차','stereo'],['13','비주얼 오도메트리','vo']];
+  document.getElementById('cmap').innerHTML=chs.map(([n,t,f])=>`<a href="${n}-${f}.html"><span class="n">CH ${n}</span><span class="t">${t}</span></a>`).join('');
+})();
+</script>
+</body>
+</html>
