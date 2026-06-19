@@ -91,13 +91,13 @@ const CV=VZ.CV, fmt=VZ.fmt, clamp=VZ.clamp;
 function imgSVG(g, cs, extra){ const W=g.w*cs,H=g.h*cs; let s='';
   for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++){ const c=Math.round(clamp(g.d[y*g.w+x],0,1)*255); s+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="rgb(${c},${c},${c})"/>`; }
   return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}${extra||''}</svg>`; }
-// 합성: 밝은 사각(코너 4개) + 비스듬한 띠(엣지)
-function scene(w,h){ return CV.makeImg(w,h,(x,y)=>{ let v=0.18; if(x>w*0.2&&x<w*0.55&&y>h*0.2&&y<h*0.6)v=0.85; if(Math.abs((x)-(y)+4)<2.0)v=Math.max(v,0.7); return v; }); }
+// 합성: 큰 밝은 사각(코너 4개·넓은 평면 내부·네 변=엣지)
+function scene(w,h){ return CV.makeImg(w,h,(x,y)=>{ let v=0.18; if(x>w*0.13&&x<w*0.6&&y>h*0.13&&y<h*0.62)v=0.85; return v; }); }
 // 창 SSD: 중심(cx,cy) 창(win) 을 (dx,dy) 이동했을 때 제곱차합
 function ssd(g,cx,cy,dx,dy,win){ let s=0; for(let j=-win;j<=win;j++)for(let i=-win;i<=win;i++){ const a=CV.imAt(g,cx+i,cy+j), b=CV.imSample(g,cx+i+dx,cy+j+dy); s+=(a-b)*(a-b); } return s; }
 
 // ===== STEP 0: directional change flower =====
-(function(){ const g=scene(22,22); let cx=11,cy=11; const win=2, shift=2;
+(function(){ const g=scene(22,22); let cx=3,cy=3; const win=2, shift=2;
   function render(){ const cs=12; const box=`<rect x="${(cx-win)*cs}" y="${(cy-win)*cs}" width="${(2*win+1)*cs}" height="${(2*win+1)*cs}" fill="rgba(251,191,36,.2)" stroke="var(--hot)" stroke-width="2"/>`;
     document.getElementById('s0img').innerHTML=imgSVG(g,cs,box);
     // 방향별 SSD 꽃
@@ -121,7 +121,7 @@ function ssd(g,cx,cy,dx,dy,win){ let s=0; for(let j=-win;j<=win;j++)for(let i=-w
 })();
 
 // ===== STEP 1: structure tensor ellipse + eigenvalues =====
-(function(){ const g=scene(22,22); let cx=11,cy=11; const win=2;
+(function(){ const g=scene(22,22); let cx=3,cy=3; const win=2;
   function render(){ const cs=12; const box=`<rect x="${(cx-win)*cs}" y="${(cy-win)*cs}" width="${(2*win+1)*cs}" height="${(2*win+1)*cs}" fill="none" stroke="var(--hot)" stroke-width="2"/>`;
     document.getElementById('s1img').innerHTML=imgSVG(g,cs,box);
     const [a,b,c]=CV.structTensor(g,cx,cy,win); const [l1,l2]=CV.eig2(a,b,c);
@@ -142,19 +142,23 @@ function ssd(g,cx,cy,dx,dy,win){ let s=0; for(let j=-win;j<=win;j++)for(let i=-w
   const up=()=>drag=false; el.addEventListener('pointerup',up); el.addEventListener('pointerleave',up); render();
 })();
 
-// ===== STEP 2: Harris detection =====
-(function(){ const g=CV.imChecker(28,22,5); let th=40;
-  // 체커 모서리 + 추가 도형
-  for(let i=0;i<g.d.length;i++){} // 체커 그대로
-  const R=CV.harris(g,0.05,1); const mx=Math.max(...R.d)||1;
-  function render(){ const cs=11; let extra='';
-    const t=(th/100)*mx; let corners=[];
-    // 비최대억제(간단): 3x3 지역최대 + 임계
-    for(let y=1;y<g.h-1;y++)for(let x=1;x<g.w-1;x++){ const v=R.d[y*g.w+x]; if(v<t)continue; let isMax=true;
-      for(let j=-1;j<=1&&isMax;j++)for(let i=-1;i<=1;i++){ if(R.d[(y+j)*g.w+(x+i)]>v){isMax=false;break;} } if(isMax) corners.push([x,y]); }
+// ===== STEP 2: Harris detection (명암 다양한 도형 → 임계값이 의미있게 동작) =====
+(function(){ // 밝은 사각(강한 코너) + 흐린 사각(약한 코너) + 작은 밝은 사각
+  const g=CV.makeImg(30,22,(x,y)=>{ let v=0.12;
+    if(x>=3&&x<=12&&y>=3&&y<=12)v=0.92;        // 밝은 큰 사각(강한 코너)
+    if(x>=17&&x<=26&&y>=12&&y<=19)v=0.45;       // 흐린 사각(약한 코너)
+    if(x>=20&&x<=24&&y>=3&&y<=7)v=0.8;          // 작은 밝은 사각(중간)
+    return v; });
+  let th=40; const R=CV.harris(g,0.05,1); const mx=Math.max(...R.d)||1;
+  function render(){ const cs=11; let extra=''; const t=(th/100)*mx;
+    // 지역최대(>=) 후보 수집 → 그리디 비최대억제(반경2)
+    let cand=[]; for(let y=1;y<g.h-1;y++)for(let x=1;x<g.w-1;x++){ const v=R.d[y*g.w+x]; if(v<t)continue; let isMax=true;
+      for(let j=-1;j<=1&&isMax;j++)for(let i=-1;i<=1;i++){ if(R.d[(y+j)*g.w+(x+i)]>v){isMax=false;break;} } if(isMax) cand.push([x,y,v]); }
+    cand.sort((a,b)=>b[2]-a[2]); let corners=[];
+    cand.forEach(c=>{ if(corners.every(o=>Math.abs(o[0]-c[0])>2||Math.abs(o[1]-c[1])>2)) corners.push(c); });
     corners.forEach(([x,y])=>extra+=`<circle cx="${x*cs+cs/2}" cy="${y*cs+cs/2}" r="${cs*0.42}" fill="none" stroke="var(--hot)" stroke-width="2"/>`);
     document.getElementById('s2').innerHTML=imgSVG(g,cs,extra);
-    document.getElementById('lab2').innerHTML=`검출된 코너 <b style="color:var(--hot)">${corners.length}</b>개 — 체커의 <b>모서리</b>마다. 변(엣지)이나 칸 안(평면)엔 안 찍혀요. 민감도↓ 더 많이, ↑ 확실한 것만.`; }
+    document.getElementById('lab2').innerHTML=`검출된 코너 <b style="color:var(--hot)">${corners.length}</b>개 — 도형 <b>모서리</b>마다. 변(엣지)·평면엔 안 찍혀요. 민감도↑(임계값↑) 하면 <b>대비 큰(밝은 사각) 코너만</b> 남고 흐린 사각 코너는 사라져요.`; }
   document.getElementById('th2').addEventListener('input',e=>{th=+e.target.value;render();}); render();
 })();
 

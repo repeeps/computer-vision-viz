@@ -168,7 +168,7 @@ function patchVal(x,y){ // 밝은 L자 코너
     // 0도 지문과 현재 정렬지문 유사도(코사인)
     const h0=orientHist(patchVal,0); let dot=0,n1=0,n2=0; for(let i=0;i<8;i++){dot+=hist[i]*h0[i];n1+=hist[i]**2;n2+=h0[i]**2;}
     const sim=dot/(Math.sqrt(n1*n2)||1);
-    document.getElementById('lab2').innerHTML=`회전 ${rot}° — 정렬된 지문과 원본(0°) 지문의 닮음 <b style="color:${sim>0.9?'var(--good)':'var(--hot)'}">${fmt(sim*100,0)}%</b>. 돌려도 정렬하면 거의 그대로(회전 불변).`; }
+    document.getElementById('lab2').innerHTML=`회전 ${rot}° — 정렬된 지문과 원본(0°) 지문의 닮음 <b style="color:${sim>0.85?'var(--good)':'var(--hot)'}">${fmt(sim*100,0)}%</b>. 돌려도 정렬하면 거의 그대로(회전 불변).`; }
   document.getElementById('rot2').addEventListener('input',e=>{rot=+e.target.value;render();}); render();
 })();
 
