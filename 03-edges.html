@@ -52,7 +52,7 @@
   <section class="panel" data-panel="1">
     <span class="kicker" style="color:var(--q)">Step 01 — Measure with Sobel</span>
     <h2>Sobel: 가로·세로 기울기를 한 번에</h2>
-    <p class="lead"><b>Sobel 도장</b> 두 개가 좌우 차이(gx)와 상하 차이(gy)를 재요. 둘을 합치면 <b>기울기 크기</b>(얼마나 급한가)와 <b>방향</b>(어느 쪽으로 급한가)이 나와요. 아래는 <b>기울기 크기</b>(밝을수록 급함)와 그 <b>방향 화살표</b>예요. 화살표는 엣지를 <b>가로지르는</b> 쪽(밝→어둠)을 가리켜요.</p>
+    <p class="lead"><b>Sobel 도장</b> 두 개가 좌우 차이(gx)와 상하 차이(gy)를 재요. 둘을 합치면 <b>기울기 크기</b>(얼마나 급한가)와 <b>방향</b>(어느 쪽으로 급한가)이 나와요. 아래는 <b>기울기 크기</b>(밝을수록 급함)와 그 <b>방향 화살표</b>예요. 화살표는 엣지를 <b>수직으로 가로지르며 어두운 쪽 → 밝은 쪽</b>을 가리켜요(밝기가 커지는 방향).</p>
     <div class="ctl"><label><input type="checkbox" id="arr1" checked> 방향 화살표</label></div>
     <div class="two">
       <div><p class="cap">원본</p><div class="scene" id="s1in"></div></div>
@@ -126,8 +126,7 @@ function scene(w,h){ return CV.makeImg(w,h,(x,y)=>{ let v=0.2+0.15*(y/h); if(x>w
 // ===== STEP 1: Sobel magnitude + direction =====
 (function(){ const g=scene(28,24); const gr=CV.gradient(g); const mx=Math.max(...gr.mag.d)||1;
   let arrows=true;
-  function render(){ const cs=10; document.getElementById('s1in').innerHTML=imgSVG(g,cs).svg||imgSVG(g,cs);
-    let extra='';
+  function render(){ const cs=10; let extra='';
     if(arrows){ for(let y=2;y<g.h-2;y+=3)for(let x=2;x<g.w-2;x+=3){ const m=CV.imAt(gr.mag,x,y); if(m<mx*0.3)continue; const a=CV.imAt(gr.ang,x,y); const L=cs*1.1; const cxp=x*cs+cs/2, cyp=y*cs+cs/2;
       extra+=`<line x1="${cxp}" y1="${cyp}" x2="${(cxp+Math.cos(a)*L).toFixed(1)}" y2="${(cyp+Math.sin(a)*L).toFixed(1)}" stroke="var(--hot)" stroke-width="1.4"/><circle cx="${(cxp+Math.cos(a)*L).toFixed(1)}" cy="${(cyp+Math.sin(a)*L).toFixed(1)}" r="1.4" fill="var(--hot)"/>`; } }
     document.getElementById('s1in').innerHTML=imgSVG(g,cs);

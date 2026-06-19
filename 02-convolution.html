@@ -115,7 +115,7 @@ function shape(w,h){ return CV.makeImg(w,h,(x,y)=>{ const d=Math.hypot(x-w*0.42,
     let oo=`<rect x="${px*cs}" y="${py*cs}" width="${cs}" height="${cs}" fill="none" stroke="var(--good)" stroke-width="3"/>`;
     document.getElementById('s0out').innerHTML=ob.svg.replace('</svg>',oo+'</svg>');
     // 계산식
-    let terms=[]; let sum=0; for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){ const kv=ker[(j+1)*3+(i+1)]; const pv=CV.imAt(g,px+i,py+j); sum+=kv*pv; terms.push(`${kv.toFixed(2)}×${(pv*255|0)}`); }
+    let terms=[]; let sum=0; for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){ const kv=ker[(j+1)*3+(i+1)]; const pv=CV.imAt(g,px+i,py+j); sum+=kv*pv; terms.push(`${kv.toFixed(3)}×${(pv*255|0)}`); }
     document.getElementById('calc0').innerHTML=`출력[${px},${py}] = ${terms.slice(0,3).join(' + ')} + … = <b style="color:var(--good)">${Math.round(sum*255)}</b> (가우시안 블러 = 가까운 이웃에 큰 가중치)`; }
   const el=document.getElementById('s0in'); let drag=false;
   function set(e){ const sv=el.querySelector('svg'); if(!sv)return; const r=sv.getBoundingClientRect(); px=clamp(Math.floor((e.clientX-r.left)/r.width*g.w),0,g.w-1); py=clamp(Math.floor((e.clientY-r.top)/r.height*g.h),0,g.h-1); render(); }
