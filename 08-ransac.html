@@ -38,7 +38,7 @@
     <span class="kicker" style="color:var(--hot)">Step 00 — Outliers Wreck It</span>
     <h2>이상치 하나가 평균을 망친다</h2>
     <p class="lead">대부분 한 직선 위에 있는 점들에 <b>이상치 몇 개</b>를 더해봐요. <span style="color:var(--hot)">최소제곱(모든 점에 맞추기)</span>은 이상치에 끌려가 <b>비뚤어져요</b>. <span style="color:var(--good)">RANSAC</span>은 다수(인라이어)만 보고 <b>진짜 직선</b>을 지켜요. <b>이상치</b>를 늘려 둘의 차이를 보세요.</p>
-    <div class="ctl"><label>이상치 개수</label><input type="range" id="out0" min="0" max="15" value="6"></div>
+    <div class="ctl"><label>이상치 개수</label><input type="range" id="out0" min="0" max="15" value="10"></div>
     <div class="scene" id="s0"></div>
     <p class="big" id="lab0"></p>
     <p class="note" style="margin-top:6px">→ "더 많은 점에 맞출수록 정확"은 <b>거짓</b>이에요 — 틀린 점이 섞이면 오히려 망가져요.</p>
@@ -132,7 +132,10 @@ function makePts(){ const rng=mul(99); let pts=[]; for(let i=0;i<22;i++){ const 
   // A의 특징들, B는 일관된 이동 (shift) + 일부 가짜 짝
   const shift=[16,-12]; let feats=[]; for(let i=0;i<8;i++)feats.push([20+rng()*(NW-40),20+rng()*(NH-40)]);
   // 매칭: 6개는 진짜(같은 이동), 3개는 가짜(랜덤 대상)
-  let matches=feats.map((f,i)=>{ if(i<5) return {a:f,b:[f[0]+shift[0],f[1]+shift[1]],real:true}; return {a:f,b:[20+rng()*(NW-40),20+rng()*(NH-40)],real:false}; });
+  let matches=feats.map((f,i)=>{ if(i<5) return {a:f,b:[f[0]+shift[0],f[1]+shift[1]],real:true};
+    // 가짜: 진짜 이동(shift)과 충분히 다른 변위(≥24px)로 강제
+    let dx,dy,tries=0; do{ dx=(rng()<0.5?-1:1)*(26+rng()*18); dy=(rng()<0.5?-1:1)*(26+rng()*18); tries++; }while(Math.hypot(dx-shift[0],dy-shift[1])<24&&tries<20);
+    return {a:f,b:[clamp(f[0]+dx,8,NW-8),clamp(f[1]+dy,8,NH-8)],real:false}; });
   let done=false, inlierIdx=[];
   function ransac(){ // 모델=이동(dx,dy), 1개 매칭으로 후보, 동의표 카운트
     let best=[]; for(let it=0;it<80;it++){ const m=matches[Math.floor(rng()*matches.length)]; const dx=m.b[0]-m.a[0],dy=m.b[1]-m.a[1];
