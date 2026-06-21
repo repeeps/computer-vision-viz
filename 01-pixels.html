@@ -38,7 +38,7 @@
   <section class="panel show" data-panel="0">
     <span class="kicker" style="color:var(--hot)">Step 00 — A Photo Is a Grid of Numbers</span>
     <h2>확대하면 — 숫자가 보인다</h2>
-    <p class="lead">작은 흑백 이미지예요. <b>숫자 보기</b>를 켜면 각 픽셀의 <b>밝기 값(0=검정 ~ 255=흰색)</b>이 드러나요. 칸에 <b>마우스를 올리면</b> 그 값이 커져요. 우리가 "그림"이라 부르는 건 사실 <b>이 숫자표</b>일 뿐이에요.</p>
+    <p class="lead">작은 흑백 이미지예요. <b>숫자 보기</b>를 켜면 각 픽셀의 <b>밝기 값(0=검정 ~ 255=흰색)</b>이 드러나요. 칸에 <b>마우스를 올리면</b> 그 칸이 강조되고 값이 옆에 떠요. 우리가 "그림"이라 부르는 건 사실 <b>이 숫자표</b>일 뿐이에요.</p>
     <div class="ctl"><button class="btn" id="tog0">숫자 보기 ⟷ 그림 보기</button> <span class="big" id="hov0"></span></div>
     <div class="scene" id="s0"></div>
     <p class="big" id="lab0"></p>
@@ -154,7 +154,7 @@ function scene0(){ return CV.makeImg(16,16,(x,y)=>{ const bg=0.15+0.4*(y/15); co
     return `<svg viewBox="0 0 ${g.w*cs} ${g.h*cs}" width="100%">${s}</svg>`; }
   function render(){ document.getElementById('th2v').textContent=th; document.getElementById('s2h').innerHTML=histSVG(); document.getElementById('s2b').innerHTML=binSVG();
     const t=th/255; let on=0; for(const v of g.d) if(v>=t) on++;
-    document.getElementById('lab2').innerHTML=`물체로 분류된 픽셀 <b style="color:var(--good)">${on}</b> / ${g.d.length}. 임계값을 두 봉우리 사이 골짜기(≈100~140)에 두면 원이 깔끔히 떨어져요.`; }
+    document.getElementById('lab2').innerHTML=`물체로 분류된 픽셀 <b style="color:var(--good)">${on}</b> / ${g.d.length}. 임계값을 두 봉우리 사이 골짜기(대략 70~170 어디든)에 두면 원이 깔끔히 떨어져요.`; }
   document.getElementById('th2').addEventListener('input',e=>{th=+e.target.value;render();}); render();
 })();
 

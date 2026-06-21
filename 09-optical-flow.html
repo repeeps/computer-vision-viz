@@ -116,7 +116,7 @@ function arrow(x,y,u,v,col,sc){ sc=sc||1; const x2=x+u*sc,y2=y+v*sc; const L=Mat
     if(!ok) extra+=`<text x="${x*cs+cs/2}" y="${y*cs-6}" fill="${col}" font-size="10" font-family="monospace" text-anchor="middle">?</text>`; });
   document.getElementById('s1').innerHTML=imgSVG(f1,cs,extra);
   const flC=CV.lkIter(f1,f2,6,6,3,15), flE=CV.lkIter(f1,f2,6,11,3,15), flF=CV.lkIter(f1,f2,11,11,3,15);
-  document.getElementById('lab1').innerHTML=`실제 이동 (1, 0) · 코너 추정 <b style="color:var(--good)">(${fmt(flC[0],1)}, ${fmt(flC[1],1)})</b> ✓ · 변 <b style="color:var(--q)">(${fmt(flE[0],1)}, ${fmt(flE[1],1)})</b> 모호 · 평면 <b style="color:var(--muted)">(${fmt(flF[0],1)}, ${fmt(flF[1],1)})</b> 정보없음`;
+  document.getElementById('lab1').innerHTML=`실제 이동 (1, 0) · 코너 추정 <b style="color:var(--good)">(${fmt(flC[0],1)}, ${fmt(flC[1],1)})</b> ✓ · 변 <b style="color:var(--q)">(${fmt(flE[0],1)}, ${fmt(flE[1],1)})</b> 결정 불가(한 방향뿐) · 평면 <b style="color:var(--muted)">(${fmt(flF[0],1)}, ${fmt(flF[1],1)})</b> 정보없음`;
 })();
 
 // ===== STEP 2: aperture problem =====

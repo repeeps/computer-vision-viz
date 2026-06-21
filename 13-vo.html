@@ -156,12 +156,9 @@ const LM=landmarks();
     let s=''; // 진짜 루프
     let dt=''; for(let i=0;i<=n;i++){ const p=truePt(i); dt+=(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)+' '; } s+=`<path d="${dt}" fill="none" stroke="var(--q)" stroke-width="2" stroke-dasharray="5 4"/>`;
     // 추정: 누적 드리프트(점점 벌어짐). corrected면 끝을 시작으로 당겨 닫음
-    const r=mul(5); let de='',ex=0,ey=0; const epts=[];
-    for(let i=0;i<=n;i++){ const p=truePt(i); const driftScale=corrected?0:1; ex+=(0.18)*driftScale; ey+=(0.10)*driftScale; // 일정 방향 누적 드리프트
-      let px=p[0]+ex*i*0.04*100/100*driftScale*0+ex, py=p[1]+ey;
-      // 단순 드리프트: 진행에 비례해 벗어남
-      px=p[0]+ (corrected?0:1)*(i*0.12); py=p[1]+ (corrected?0:1)*(i*0.06);
-      epts.push([px,py]); }
+    let de=''; const epts=[];
+    for(let i=0;i<=n;i++){ const p=truePt(i); const d=corrected?0:1; // 진행에 비례해 일정 방향으로 누적 드리프트
+      epts.push([p[0]+d*i*0.12, p[1]+d*i*0.06]); }
     if(corrected){ // 루프클로저: 끝-시작 오차를 전체에 고르게 분배해 펴기
       const start=epts[0], end=epts[n]; const gapx=start[0]-end[0], gapy=start[1]-end[1];
       for(let i=0;i<=n;i++){ epts[i][0]+=gapx*(i/n); epts[i][1]+=gapy*(i/n); } }

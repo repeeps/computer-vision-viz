@@ -116,7 +116,7 @@ function shape(w,h){ return CV.makeImg(w,h,(x,y)=>{ const d=Math.hypot(x-w*0.42,
     document.getElementById('s0out').innerHTML=ob.svg.replace('</svg>',oo+'</svg>');
     // 계산식
     let terms=[]; let sum=0; for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){ const kv=ker[(j+1)*3+(i+1)]; const pv=CV.imAt(g,px+i,py+j); sum+=kv*pv; terms.push(`${kv.toFixed(3)}×${(pv*255|0)}`); }
-    document.getElementById('calc0').innerHTML=`출력[${px},${py}] = ${terms.slice(0,3).join(' + ')} + … = <b style="color:var(--good)">${Math.round(sum*255)}</b> (가우시안 블러 = 가까운 이웃에 큰 가중치)`; }
+    document.getElementById('calc0').innerHTML=`출력[${px},${py}] = ${terms.slice(0,3).join(' + ')} + … (나머지 6칸) = <b style="color:var(--good)">${Math.round(sum*255)}</b> (가우시안 블러 = 가까운 이웃에 큰 가중치)`; }
   const el=document.getElementById('s0in'); let drag=false;
   function set(e){ const sv=el.querySelector('svg'); if(!sv)return; const r=sv.getBoundingClientRect(); px=clamp(Math.floor((e.clientX-r.left)/r.width*g.w),0,g.w-1); py=clamp(Math.floor((e.clientY-r.top)/r.height*g.h),0,g.h-1); render(); }
   el.addEventListener('pointerdown',e=>{drag=true;set(e);}); el.addEventListener('pointermove',e=>{if(drag)set(e);});
@@ -135,7 +135,7 @@ function shape(w,h){ return CV.makeImg(w,h,(x,y)=>{ const d=Math.hypot(x-w*0.42,
     const out=CV.convolve(g,k); // 엣지류(합~0)는 0.5 오프셋으로 보이게
     const isEdge=Math.abs(sum)<0.01; document.getElementById('s1out').innerHTML=imgSVG(out,cs,isEdge?1:1,isEdge?0.5:0).svg;
     document.getElementById('s1cap').textContent= isEdge?'출력 (차이=회색 기준 ±)':'출력';
-    document.getElementById('lab1').innerHTML=`커널 합 ${sum.toFixed(2)} — ${Math.abs(sum-1)<0.01?'<b>밝기 유지</b>(블러/그대로/샤픈류)':isEdge?'<b>합≈0</b> → 변화(차이)만 남는 <b>엣지류</b>':'합이 1이 아니라 전체 밝기가 변해요'}.`; }
+    document.getElementById('lab1').innerHTML=`커널 합 ${sum.toFixed(2)} — ${Math.abs(sum-1)<0.01?'<b>밝기 유지</b>(블러·그대로; 샤픈은 평균 밝기는 유지하되 경계를 과장)':isEdge?'<b>합≈0</b> → 변화(차이)만 남는 <b>엣지류</b>':'합이 1이 아니라 전체 밝기가 변해요'}.`; }
   kg.addEventListener('input',()=>{ readK(); render(); });
   document.getElementById('presets').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return; k=presets[b.dataset.k].slice(); writeK(); render(); });
   render();

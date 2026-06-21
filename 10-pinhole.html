@@ -114,7 +114,6 @@ const Cx=40, Cy=130, IMGF=60, ZSC=14; // Z 데이터→px
     const PW=140,PH=260; const c=PH/2; let im=`<rect x="20" y="20" width="${PW-40}" height="${PH-40}" fill="var(--bg)" stroke="var(--q)" rx="4"/>`;
     im+=`<rect x="${PW/2-8}" y="${c-g.isz/2}" width="16" height="${g.isz}" fill="var(--v)"/>`;
     document.getElementById('s0img').innerHTML=wrap(PW,PH,im,'사진');
-    const proj=IMGF*h*9/(Z*ZSC)*2/9; // 대략 화면크기(데이터 단위 환산은 직관용)
     document.getElementById('lab0').innerHTML=`거리 Z=${Z}, 실제크기 h=${fmt(h,1)} → 화면 속 크기 ∝ f·h/Z = <b style="color:var(--v)">${fmt(IMGF*h/(Z),1)}</b>(상대). 멀수록 작게(1/Z).`; }
   document.getElementById('z0').addEventListener('input',e=>{Z=+e.target.value;render();});
   document.getElementById('h0').addEventListener('input',e=>{h=+e.target.value;render();}); render();

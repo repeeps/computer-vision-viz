@@ -111,7 +111,7 @@ function svgWrap(w,h,inner,label){ return `<svg viewBox="0 0 ${w} ${h}" width="1
     const bx=10+(PW-20)*((ix-20)/(W-40)); b+=`<circle cx="${clamp(bx,16,PW-16)}" cy="35" r="6" fill="var(--v)"/>`;
     b+=`<text x="${PW/2}" y="62" fill="var(--muted)" font-size="11" font-family="monospace" text-anchor="middle">점은 늘 같은 자리</text>`;
     document.getElementById('s0b').innerHTML=svgWrap(PW,PH,b,'사진(1D)');
-    const depth=(Cy-P[1]); document.getElementById('lab0').innerHTML=`점의 깊이(앞으로 거리) ≈ <b>${fmt(depth/10,1)}</b> — 끌어서 멀리·가까이 바꿔도 <b style="color:var(--v)">사진 속 점은 제자리</b>. 한 장으론 거리를 알 수 없어요.`; }
+    const depth=(Cy-P[1]); document.getElementById('lab0').innerHTML=`점의 깊이(앞으로 거리, 상대값) ≈ <b>${fmt(depth/10,1)}</b> — 끌어서 멀리·가까이 바꿔도 <b style="color:var(--v)">사진 속 점은 제자리</b>. 한 장으론 거리를 알 수 없어요.`; }
   const el=document.getElementById('s0a'); let drag=false;
   function px(e){ const sv=el.querySelector('svg'); if(!sv)return null; const r=sv.getBoundingClientRect(); return [(e.clientX-r.left)/r.width*W, (e.clientY-r.top)/r.height*H]; }
   function set(e){ const p=px(e); if(p){ const t=clamp((p[0]-Cx)*u[0]+(p[1]-Cy)*u[1], 60, 175); P=ptAt(t); render(); } }
@@ -169,7 +169,7 @@ function svgWrap(w,h,inner,label){ return `<svg viewBox="0 0 ${w} ${h}" width="1
     a+=`<circle cx="${P[0]}" cy="${P[1]}" r="8" fill="var(--v)" stroke="#fff" stroke-width="1.5"/>`;
     document.getElementById('s2').innerHTML=svgWrap(W,H,a,'두 눈 = 삼각측량');
     const depth=YB-P[1]; const disp=uimg(C1[0],P)-uimg(C2[0],P);
-    document.getElementById('lab2').innerHTML=`두 사진 속 위치 차이(시차) <b style="color:var(--v)">${fmt(Math.abs(disp),0)}px</b> · 복원된 깊이 <b>${fmt(depth/10,1)}</b> — 점을 <b>멀리</b>(위로) 끌면 두 광선이 나란해져 시차가 <b>줄고</b>, <b>가까이</b>(아래로) 끌면 <b>커져요</b>.`; }
+    document.getElementById('lab2').innerHTML=`두 사진 속 위치 차이(시차) <b style="color:var(--v)">${fmt(Math.abs(disp),0)}px</b> · 복원된 깊이(상대값) <b>${fmt(depth/10,1)}</b> — 점을 <b>멀리</b>(위로) 끌면 두 광선이 나란해져 시차가 <b>줄고</b>, <b>가까이</b>(아래로) 끌면 <b>커져요</b>.`; }
   const el=document.getElementById('s2'); let drag=false;
   function px(e){ const sv=el.querySelector('svg'); if(!sv)return null; const r=sv.getBoundingClientRect(); return [(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H]; }
   function set(e){ const p=px(e); if(p){ P=[clamp(p[0],30,W-30),clamp(p[1],28,IMGY-12)]; render(); } }

@@ -39,7 +39,7 @@
     <span class="kicker" style="color:var(--hot)">Step 00 — Fixed Window Breaks</span>
     <h2>같은 무늬인데 — 크기가 변하면 못 알아본다</h2>
     <p class="lead">같은 점(블롭)을 <b>가까이/멀리서</b> 찍으면 사진 속 크기가 달라져요. 그런데 검출 창이 <b>고정 크기</b>면 — 작을 땐 무늬 전체가 들어오고, 커지면 <b>일부만</b> 보여 전혀 다른 것처럼 보이죠. <b>확대</b> 슬라이더로 같은 창이 어떻게 깨지는지 보세요.</p>
-    <div class="ctl"><label>피사체 확대(줌)</label><input type="range" id="zoom0" min="3" max="11" value="4"></div>
+    <div class="ctl"><label>피사체 확대(줌)</label><input type="range" id="zoom0" min="3" max="11" value="3"></div>
     <div class="two">
       <div><p class="cap">사진 (고정 창 = 주황)</p><div class="scene" id="s0img"></div></div>
       <div><p class="cap">고정 창이 본 것</p><div class="scene" id="s0win"></div></div>
@@ -99,7 +99,7 @@ function gray(v){ const c=Math.round(clamp(v,0,1)*255); return `rgb(${c},${c},${
 function imgSVG(g,cs,extra){ let s=''; for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++) s+=`<rect x="${x*cs}" y="${y*cs}" width="${cs}" height="${cs}" fill="${gray(g.d[y*g.w+x])}"/>`; return `<svg viewBox="0 0 ${g.w*cs} ${g.h*cs}" width="100%">${s}${extra||''}</svg>`; }
 
 // ===== STEP 0: fixed window breaks under zoom =====
-(function(){ let zoom=4; const W=36,H=28, WINR=3;
+(function(){ let zoom=3; const W=36,H=28, WINR=3;
   function render(){ const g=blobImg(W,H,W*0.42,H*0.5,zoom); const cs=8;
     const wx=Math.round(W*0.42), wy=Math.round(H*0.5);
     const box=`<rect x="${(wx-WINR)*cs}" y="${(wy-WINR)*cs}" width="${(2*WINR+1)*cs}" height="${(2*WINR+1)*cs}" fill="none" stroke="var(--hot)" stroke-width="2"/>`;

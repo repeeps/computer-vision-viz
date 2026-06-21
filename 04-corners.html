@@ -64,7 +64,7 @@
     <span class="kicker" style="color:var(--v)">Step 02 — Harris Finds Them All</span>
     <h2>Harris 점수로 코너를 자동 검출</h2>
     <p class="lead">"두 축이 다 큰가"를 한 숫자로 만든 게 <b>Harris 점수 R</b>이에요. 이미지 전체에서 R이 높은 곳이 코너죠. <b>민감도</b>를 조절하면 검출되는 코너 수가 변해요. 체커보드·도형에서 <b>모서리마다 점이 찍히는</b> 걸 보세요 — 엣지(변)나 평면엔 안 찍혀요.</p>
-    <div class="ctl"><label>검출 민감도(임계값)</label><input type="range" id="th2" min="5" max="90" value="40"></div>
+    <div class="ctl"><label>검출 민감도(임계값)</label><input type="range" id="th2" min="5" max="90" value="20"></div>
     <div class="scene" id="s2"></div>
     <p class="big" id="lab2"></p>
     <p class="note" style="margin-top:6px">→ 코너는 조명이 변해도, 살짝 회전해도 대체로 그 자리 — 그래서 "변하지 않는 닻".</p>
@@ -146,10 +146,10 @@ function ssd(g,cx,cy,dx,dy,win){ let s=0; for(let j=-win;j<=win;j++)for(let i=-w
 (function(){ // 밝은 사각(강한 코너) + 흐린 사각(약한 코너) + 작은 밝은 사각
   const g=CV.makeImg(30,22,(x,y)=>{ let v=0.12;
     if(x>=3&&x<=12&&y>=3&&y<=12)v=0.92;        // 밝은 큰 사각(강한 코너)
-    if(x>=17&&x<=26&&y>=12&&y<=19)v=0.45;       // 흐린 사각(약한 코너)
+    if(x>=17&&x<=26&&y>=12&&y<=19)v=0.72;       // 흐린 사각(약한 코너 — 임계값 올리면 먼저 사라짐)
     if(x>=20&&x<=24&&y>=3&&y<=7)v=0.8;          // 작은 밝은 사각(중간)
     return v; });
-  let th=40; const R=CV.harris(g,0.05,1); const mx=Math.max(...R.d)||1;
+  let th=20; const R=CV.harris(g,0.05,1); const mx=Math.max(...R.d)||1;
   function render(){ const cs=11; let extra=''; const t=(th/100)*mx;
     // 지역최대(>=) 후보 수집 → 그리디 비최대억제(반경2)
     let cand=[]; for(let y=1;y<g.h-1;y++)for(let x=1;x<g.w-1;x++){ const v=R.d[y*g.w+x]; if(v<t)continue; let isMax=true;

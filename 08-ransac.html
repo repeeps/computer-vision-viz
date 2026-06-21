@@ -89,7 +89,7 @@ function mul(seed){ return function(){ seed=(seed*1103515245+12345)&0x7fffffff; 
 function lineEndsFromTR(theta,rho){ const dx=-Math.sin(theta),dy=Math.cos(theta); const x0=rho*Math.cos(theta),y0=rho*Math.sin(theta); return [[x0-dx*600,y0-dy*600],[x0+dx*600,y0+dy*600]]; }
 
 // ===== STEP 0: LS vs RANSAC under outliers =====
-(function(){ let nout=6;
+(function(){ let nout=10;
   function build(){ const rng=mul(42); let pts=[]; // 진짜 직선 y=0.5x+40
     for(let i=0;i<24;i++){ const x=20+i*14; pts.push([x, 0.5*x+40+(rng()-0.5)*8, true]); }
     for(let i=0;i<nout;i++){ pts.push([20+rng()*340, 20+rng()*200, false]); } return pts; }
